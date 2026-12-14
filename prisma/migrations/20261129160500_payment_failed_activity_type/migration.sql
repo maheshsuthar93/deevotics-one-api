@@ -1,0 +1,1 @@
+ALTER TYPE "SubscriptionActivityType" ADD VALUE IF NOT EXISTS 'PAYMENT_FAILED';

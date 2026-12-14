@@ -1,0 +1,1326 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/**
+ * Order
+ * ↓
+ * OrderItem
+ * ↓
+ * OrderPart
+ * ↓
+ * Piece
+ * ↓
+ * Layout
+ * ↓
+ * Sheet
+ * ↓
+ * Package
+ * ↓
+ * Shipment
+ */
+model Company {
+  id            String               @id @default(uuid())
+  name          String
+  isActive      Boolean              @default(true)
+  serviceType   String?
+  ownerName     String?
+  ownerEmail    String?
+  ownerPhone    String?
+  createdAt     DateTime             @default(now())
+  drivers       Driver[]
+  orders        Order[]
+  users         User[]
+  customers     Customer[]
+  warehouses    Warehouse[]
+  projects      Project[]
+  factories     Factory[]
+  sheets        Sheet[]
+  processTypes  ProcessType[]
+  optimizations Optimization[]
+  pieces        Piece[]
+  shipments     Shipment[]
+  packages      Package[]
+  codeCounters  CompanyCodeCounter[]
+
+  materials     Material[]
+  hardware      Hardware[]
+  subscriptions CompanySubscription[]
+}
+
+model Factory {
+  id       String  @id @default(uuid())
+  name     String
+  code     String?
+  address  String?
+  city     String?
+  state    String?
+  phone    String?
+  email    String?
+  isActive Boolean @default(true)
+  kerf     Float   @default(4.0)
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  warehouses Warehouse[]
+  orders     Order[]
+  machines   Machine[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, name])
+  @@unique([id, companyId])
+  @@index([companyId])
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+  DELETED
+}
+
+enum PlatformRole {
+  SUPER_ADMIN
+}
+
+model PlatformUser {
+  id             String       @id @default(uuid())
+  name           String
+  email          String       @unique
+  passwordHash   String
+  role           PlatformRole @default(SUPER_ADMIN)
+  isActive       Boolean      @default(true)
+  lastLoginAt    DateTime?
+  sessionVersion Int          @default(0)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  verifiedPayments SubscriptionPayment[]
+  activities       SubscriptionActivityLog[]
+
+  @@map("platform_users")
+}
+
+model User {
+  id           String     @id @default(uuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  role         UserRole
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  companyId    String
+  company      Company    @relation(fields: [companyId], references: [id])
+
+  verifiedSubscriptionPayments SubscriptionPayment[]     @relation("SubscriptionPaymentVerifiedBy")
+  subscriptionActivities       SubscriptionActivityLog[] @relation("SubscriptionActivityPerformedBy")
+
+  // pieces Piece[]
+}
+
+// SaaS subscription plans. Prices are charged per licensed factory.
+model SubscriptionPlan {
+  id          String  @id @default(uuid())
+  name        String
+  code        String  @unique
+  description String?
+
+  monthlyPricePerFactory Decimal @db.Decimal(12, 2)
+  yearlyPricePerFactory  Decimal @db.Decimal(12, 2)
+  currency               String  @default("INR")
+
+  // Feature keys are enforced by the backend, not trusted from the client.
+  // Keep values as feature identifiers so plans can be configured without schema changes.
+  features  Json?
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subscriptions CompanySubscription[]
+  invoices      SubscriptionInvoice[]
+
+  @@index([isActive, sortOrder])
+}
+
+// Each row is one subscription term. Older rows are retained as history.
+model CompanySubscription {
+  id        String @id @default(uuid())
+  companyId String
+  planId    String
+
+  status       SubscriptionStatus      @default(PENDING)
+  billingCycle BillingCycle            @default(MONTHLY)
+  // CUSTOM marks negotiated company pricing; STANDARD uses the plan's listed rate.
+  pricingType  SubscriptionPricingType @default(STANDARD)
+
+  // Number of factories licensed under this company subscription.
+  licensedFactoryCount Int @default(1)
+
+  // Price snapshots protect historical subscriptions when plan prices change.
+  planNameSnapshot    String
+  unitPriceSnapshot   Decimal  @db.Decimal(12, 2)
+  totalAmountSnapshot Decimal  @db.Decimal(12, 2)
+  currency            String   @default("INR")
+  // Feature entitlements at the time this subscription term was created.
+  featuresSnapshot    Json?
+  // Negotiated rates, stored separately from the public plan prices.
+  customMonthlyPrice  Decimal? @db.Decimal(12, 2)
+  customYearlyPrice   Decimal? @db.Decimal(12, 2)
+
+  trialStartAt DateTime?
+  trialEndAt   DateTime?
+
+  startDate          DateTime?
+  endDate            DateTime?
+  // Current paid/trial term boundaries, used for renewal and expiry processing.
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  // Deadline before a past-due subscription is suspended.
+  gracePeriodEndAt   DateTime?
+
+  activatedAt DateTime?
+  cancelledAt DateTime?
+  suspendedAt DateTime?
+
+  notes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company      Company                   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  plan         SubscriptionPlan          @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payments     SubscriptionPayment[]
+  invoices     SubscriptionInvoice[]
+  activityLogs SubscriptionActivityLog[]
+
+  @@index([companyId, status])
+  @@index([endDate])
+  @@index([trialEndAt])
+  @@index([status, currentPeriodEnd])
+  @@index([status, gracePeriodEndAt])
+  @@index([planId])
+}
+
+// Manual payment records. A subscription can have multiple payment records.
+model SubscriptionPayment {
+  id             String  @id @default(uuid())
+  subscriptionId String
+  invoiceId      String?
+
+  amount        Decimal                   @db.Decimal(14, 2)
+  currency      String                    @default("INR")
+  paymentMethod PaymentMethod?
+  // MANUAL is used for staff-verified payments; provider IDs support future gateways.
+  provider      PaymentProvider           @default(MANUAL)
+  status        SubscriptionPaymentStatus @default(PENDING)
+
+  transactionReference String?
+  paymentDate          DateTime?
+  providerOrderId      String?
+  providerPaymentId    String?
+  providerRefundId     String?
+  // Provider-specific payload retained for reconciliation and future integrations.
+  providerMetadata     Json?
+  // Prevents duplicate payment submissions when a client retries a request.
+  idempotencyKey       String?   @unique
+  submittedAt          DateTime  @default(now())
+
+  verifiedAt         DateTime?
+  platformVerifierId String?
+  platformVerifier   PlatformUser? @relation(fields: [platformVerifierId], references: [id], onDelete: SetNull)
+  verifiedById       String?
+  rejectedAt         DateTime?
+  rejectionReason    String?
+  refundedAt         DateTime?
+  failedAt           DateTime?
+  failureReason      String?
+
+  invoiceNumber String? @unique
+  receiptUrl    String?
+  notes         String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subscription CompanySubscription  @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  invoice      SubscriptionInvoice? @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  verifiedBy   User?                @relation("SubscriptionPaymentVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  @@unique([provider, providerPaymentId])
+  @@index([subscriptionId, status])
+  @@index([verifiedById])
+  @@index([paymentDate])
+  @@index([invoiceId, status])
+  @@index([transactionReference])
+  @@index([providerOrderId])
+  @@index([provider, status])
+}
+
+model SubscriptionInvoice {
+  id                    String                    @id @default(uuid())
+  // Quote reference shown before payment; unique across subscription quotes.
+  quoteNumber           String                    @unique
+  // Official invoice reference assigned after the payment is verified/applied.
+  invoiceNumber         String?                   @unique
+  subscriptionId        String
+  planId                String
+  type                  SubscriptionInvoiceType
+  status                SubscriptionInvoiceStatus @default(PENDING)
+  billingCycle          BillingCycle
+  pricingType           SubscriptionPricingType
+  planNameSnapshot      String
+  // Snapshot keeps the quoted entitlements stable if the plan changes later.
+  featuresSnapshot      Json?
+  // Factory counts before and after a quantity change; previous count is null for initial quotes.
+  previousFactoryCount  Int?
+  newFactoryCount       Int
+  unitPrice             Decimal                   @db.Decimal(12, 2)
+  customMonthlyPrice    Decimal?                  @db.Decimal(12, 2)
+  customYearlyPrice     Decimal?                  @db.Decimal(12, 2)
+  billingPeriodStart    DateTime
+  billingPeriodEnd      DateTime
+  // When the quoted change takes effect, which may be within the current term for upgrades.
+  effectiveAt           DateTime
+  // Optional validity deadline for an unpaid quote.
+  quoteExpiresAt        DateTime?
+  subtotal              Decimal                   @db.Decimal(14, 2)
+  discountAmount        Decimal                   @default(0) @db.Decimal(14, 2)
+  taxableAmount         Decimal                   @db.Decimal(14, 2)
+  // GST is stored split by jurisdiction: CGST+SGST for intra-state, IGST for inter-state.
+  gstRate               Decimal                   @default(0) @db.Decimal(5, 2)
+  cgstAmount            Decimal                   @default(0) @db.Decimal(14, 2)
+  sgstAmount            Decimal                   @default(0) @db.Decimal(14, 2)
+  igstAmount            Decimal                   @default(0) @db.Decimal(14, 2)
+  totalTaxAmount        Decimal                   @default(0) @db.Decimal(14, 2)
+  totalAmount           Decimal                   @db.Decimal(14, 2)
+  currency              String                    @default("INR")
+  customerName          String
+  // Billing details are snapshots so later company profile edits do not alter old invoices.
+  customerGstin         String?
+  billingAddress        String?
+  placeOfSupply         String?
+  sacCode               String?
+  sellerDetailsSnapshot Json?
+  issuedAt              DateTime?
+  dueDate               DateTime?
+  paidAt                DateTime?
+  appliedAt             DateTime?
+  cancelledAt           DateTime?
+  notes                 String?
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+  subscription          CompanySubscription       @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  plan                  SubscriptionPlan          @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payments              SubscriptionPayment[]
+
+  @@index([subscriptionId, status])
+  @@index([status, dueDate])
+  @@index([planId])
+  @@index([effectiveAt, appliedAt])
+}
+
+model SubscriptionActivityLog {
+  id                     String                   @id @default(uuid())
+  subscriptionId         String
+  platformActorId        String?
+  platformActor          PlatformUser?            @relation(fields: [platformActorId], references: [id], onDelete: SetNull)
+  performedById          String?
+  type                   SubscriptionActivityType
+  description            String?
+  previousData           Json?
+  newData                Json?
+  // Extra event-specific context; reminder fields below are used by the renewal reminder worker.
+  metadata               Json?
+  // Stable key for deduplicating retried events or scheduled reminders.
+  eventKey               String?                  @unique
+  reminderKey            String?
+  reminderKind           String?
+  reminderScheduledFor   DateTime?
+  reminderLeaseExpiresAt DateTime?
+  createdAt              DateTime                 @default(now())
+  subscription           CompanySubscription      @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  performedBy            User?                    @relation("SubscriptionActivityPerformedBy", fields: [performedById], references: [id], onDelete: SetNull)
+
+  @@index([subscriptionId, createdAt])
+  @@index([performedById])
+  @@index([type])
+  @@index([reminderKey, createdAt])
+  @@index([type, reminderScheduledFor])
+}
+
+enum SubscriptionStatus {
+  PENDING
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+  CANCELLED
+  EXPIRED
+}
+
+enum SubscriptionPricingType {
+  STANDARD
+  CUSTOM
+}
+
+enum SubscriptionInvoiceType {
+  ACTIVATION
+  RENEWAL
+  FACTORY_UPGRADE
+}
+
+enum SubscriptionInvoiceStatus {
+  PENDING
+  PAID
+  CANCELLED
+  VOID
+}
+
+enum SubscriptionActivityType {
+  TRIAL_CREATED
+  TRIAL_EXPIRED
+  ACTIVATED
+  RENEWED
+  PLAN_CHANGED
+  FACTORY_COUNT_CHANGED
+  PRICING_CHANGED
+  INVOICE_CREATED
+  INVOICE_CANCELLED
+  RENEWAL_REQUESTED
+  FACTORY_UPGRADE_REQUESTED
+  PAYMENT_RECORDED
+  PAYMENT_VERIFIED
+  PAYMENT_FAILED
+  PAYMENT_REJECTED
+  PAYMENT_REFUNDED
+  PAST_DUE
+  REMINDER_QUEUED
+  REMINDER_CLAIMED
+  REMINDER_SENT
+  REMINDER_FAILED
+  SUSPENDED
+  REACTIVATED
+  CANCELLED
+  EXPIRED
+}
+
+enum BillingCycle {
+  MONTHLY
+  YEARLY
+}
+
+enum PaymentMethod {
+  UPI
+  BANK_TRANSFER
+  CASH
+  CHEQUE
+  CARD
+  NET_BANKING
+  WALLET
+  OTHER
+}
+
+enum PaymentProvider {
+  MANUAL
+  RAZORPAY
+  STRIPE
+  OTHER
+}
+
+enum SubscriptionPaymentStatus {
+  PENDING
+  PROCESSING
+  VERIFIED
+  FAILED
+  REJECTED
+  CANCELLED
+  REFUNDED
+}
+
+enum CustomerStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+model Customer {
+  id           String    @id @default(uuid())
+  name         String
+  phone        String?
+  email        String?
+  address      String?
+  contactName  String?
+  contactPhone String?
+  contactEmail String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  orders       Order[]
+  projects     Project[]
+
+  status CustomerStatus @default(ACTIVE)
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  @@unique([id, companyId])
+}
+
+model Driver {
+  id            String       @id @default(uuid())
+  name          String
+  phone         String
+  email         String?
+  licenseNo     String
+  vehicleNumber String
+  vehicleType   VehicleType
+  status        DriverStatus @default(ACTIVE)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  companyId     String
+  company       Company      @relation(fields: [companyId], references: [id])
+  shipments     Shipment[]
+}
+
+model InventoryBalance {
+  id          String  @id @default(uuid())
+  materialId  String?
+  hardwareId  String?
+  warehouseId String
+  onHand      Decimal @default(0) @db.Decimal(14, 3)
+  reserved    Decimal @default(0) @db.Decimal(14, 3)
+  minStock    Decimal @default(0) @db.Decimal(14, 3)
+
+  material  Material? @relation(fields: [materialId], references: [id])
+  hardware  Hardware? @relation(fields: [hardwareId], references: [id])
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+
+  @@unique([materialId, warehouseId])
+  @@unique([hardwareId, warehouseId])
+}
+
+// Mange in/out flow of materials in warehouses, including purchases, reservations for orders, consumption during production, adjustments, and transfers between warehouses.
+model InventoryTransaction {
+  id String @id @default(uuid())
+
+  materialId  String?
+  warehouseId String
+  hardwareId  String?
+
+  quantityChange Decimal @db.Decimal(14, 3)
+
+  transactionType InventoryTransactionType
+
+  notes String?
+
+  // referenceType = Which table?
+  // referenceId   = Which record?
+  // Use: Why did this inventory transaction happen?
+  referenceType InventoryReferenceType?
+  referenceId   String?
+
+  createdAt  DateTime  @default(now())
+  material   Material? @relation(fields: [materialId], references: [id])
+  warehouse  Warehouse @relation(fields: [warehouseId], references: [id])
+  hardware   Hardware? @relation(fields: [hardwareId], references: [id])
+  sheetId    String?
+  sheet      Sheet?    @relation(fields: [sheetId], references: [id], onDelete: Restrict)
+  requestKey String?   @unique
+
+  @@index([materialId, createdAt])
+  @@index([hardwareId, createdAt])
+  @@index([referenceType, referenceId])
+  @@index([sheetId])
+  @@index([warehouseId, createdAt])
+}
+
+enum OptimizationStatus {
+  DRAFT
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Optimization {
+  id             String             @id @default(uuid())
+  // Human-readable identifier
+  optimizationNo String
+  companyId      String
+  orderId        String
+  status         OptimizationStatus @default(DRAFT)
+  kerf           Float              @default(4.0)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  order          Order                       @relation(fields: [orderId, companyId], references: [id, companyId])
+  company        Company                     @relation(fields: [companyId], references: [id])
+  materialGroups OptimizationMaterialGroup[]
+
+  @@unique([companyId, optimizationNo])
+  @@index([companyId])
+  @@index([orderId])
+  @@index([status])
+}
+
+enum OptimizationMaterialGroupStatus {
+  READY
+  OPTIMIZING
+  COMPLETED
+  FAILED
+}
+
+model OptimizationMaterialGroup {
+  id             String @id @default(uuid())
+  optimizationId String
+  materialId     String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  optimization Optimization @relation(fields: [optimizationId], references: [id], onDelete: Cascade)
+  material     Material     @relation(fields: [materialId], references: [id])
+
+  status  OptimizationMaterialGroupStatus @default(READY)
+  pieces  OptimizationPiece[]
+  layouts OptimizationLayout[]
+
+  @@unique([optimizationId, materialId])
+  @@index([materialId])
+}
+
+model OptimizationPiece {
+  id              String @id @default(uuid())
+  materialGroupId String
+  pieceId         String
+
+  materialGroup OptimizationMaterialGroup @relation(fields: [materialGroupId], references: [id], onDelete: Cascade)
+  piece         Piece                     @relation(fields: [pieceId], references: [id])
+
+  layoutItems OptimizationLayoutItem[]
+
+  @@unique([materialGroupId, pieceId])
+  @@index([pieceId])
+}
+
+model OptimizationLayout {
+  id              String                   @id @default(uuid())
+  materialGroupId String
+  status          OptimizationLayoutStatus @default(GENERATED)
+
+  efficiencyPercent Decimal?
+
+  totalWasteArea Decimal?
+  totalSheetArea Decimal?
+  sheetCount     Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  materialGroup OptimizationMaterialGroup @relation(fields: [materialGroupId], references: [id], onDelete: Cascade)
+  sheets        OptimizationSheet[]
+
+  @@index([materialGroupId])
+  @@index([status])
+}
+
+enum OptimizationLayoutStatus {
+  GENERATED
+  SELECTED
+  IN_PRODUCTION
+  COMPLETED
+  CANCELLED
+}
+
+model OptimizationSheet {
+  id       String @id @default(uuid())
+  layoutId String
+
+  // Null while the layout is only a calculated solution.
+  // Set when a real inventory sheet is reserved/allocated.
+  sheetId String?
+  sheetNo Int
+  // Snapshot of the physical sheet dimensions used by this layout.
+  width   Float
+  height  Float
+  //thickness Float
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  layout OptimizationLayout @relation(fields: [layoutId], references: [id], onDelete: Cascade)
+
+  sheet Sheet? @relation(fields: [sheetId], references: [id])
+
+  layoutItems    OptimizationLayoutItem[]
+  remainingAreas OptimizationRemainingArea[]
+  grainDirection GrainDirection              @default(NONE)
+
+  @@unique([layoutId, sheetId])
+  @@index([layoutId])
+  @@index([sheetId])
+}
+
+model OptimizationLayoutItem {
+  id                  String @id @default(uuid())
+  optimizationSheetId String
+  optimizationPieceId String
+
+  // Position on the physical sheet.
+  x Float
+  y Float
+
+  width  Float
+  height Float
+
+  rotated Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  sheet             OptimizationSheet @relation(fields: [optimizationSheetId], references: [id], onDelete: Cascade)
+  optimizationPiece OptimizationPiece @relation(fields: [optimizationPieceId], references: [id])
+
+  // A piece is placed only once in a particular layout.
+  @@unique([optimizationSheetId, optimizationPieceId])
+  @@index([optimizationPieceId])
+}
+
+enum RemainingAreaStatus {
+  PENDING
+  OFFCUT
+  SCRAP
+}
+
+model OptimizationRemainingArea {
+  id                  String @id @default(uuid())
+  optimizationSheetId String
+
+  x      Float
+  y      Float
+  width  Float
+  height Float
+
+  status RemainingAreaStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  optimizationSheet OptimizationSheet @relation(fields: [optimizationSheetId], references: [id], onDelete: Cascade)
+
+  @@index([optimizationSheetId])
+}
+
+// Master data for materials used in production, including their properties, costs, and inventory tracking.
+model Material {
+  id        String @id @default(uuid())
+  companyId String
+
+  name String
+  code String
+  type MaterialType
+
+  isActive Boolean @default(true)
+
+  thickness             Float?
+  createdAt             DateTime                    @default(now())
+  updatedAt             DateTime                    @updatedAt
+  unit                  MaterialUnit
+  inventoryItems        InventoryBalance[]
+  inventoryTransactions InventoryTransaction[]
+  orderParts            OrderPart[]
+  sheets                Sheet[]
+  optimizationGroups    OptimizationMaterialGroup[]
+
+  company        Company        @relation(fields: [companyId], references: [id])
+  brand          String?
+  color          String?
+  finish         String?
+  designCode     String?
+  specification  String?
+  defaultWidth   Float?
+  defaultHeight  Float?
+  grainDirection GrainDirection @default(NONE)
+
+  @@unique([companyId, code])
+  @@unique([id, companyId])
+  @@index([companyId, type])
+}
+
+model OrderItem {
+  id                 String             @id @default(uuid())
+  itemNumber         Int
+  orderId            String
+  name               String
+  quantity           Int
+  allocationStrategy AllocationStrategy @default(AUTO)
+  overallWidth       Float?
+  overallHeight      Float?
+  overallDepth       Float?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  order              Order              @relation(fields: [orderId], references: [id])
+  parts              OrderPart[]
+
+  @@unique([orderId, itemNumber])
+  @@index([orderId])
+}
+
+model OrderPart {
+  id          String @id @default(uuid())
+  partNumber  Int
+  orderItemId String
+  name        String
+  width       Float
+  height      Float
+  thickness   Float
+
+  rotatable      Boolean        @default(true)
+  grainDirection GrainDirection @default(NONE)
+  edgeBandTop    Float?
+  edgeBandBottom Float?
+  edgeBandLeft   Float?
+  edgeBandRight  Float?
+
+  grain      Boolean   @default(false)
+  isDeleted  Boolean   @default(false)
+  materialId String
+  quantity   Int
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  material   Material  @relation(fields: [materialId], references: [id])
+  orderItem  OrderItem @relation(fields: [orderItemId], references: [id])
+  pieces     Piece[]
+
+  @@unique([orderItemId, partNumber])
+  @@index([orderItemId])
+  @@index([materialId])
+}
+
+enum GrainDirection {
+  NONE
+  LENGTH
+  WIDTH
+}
+
+model Order {
+  id           String      @id @default(uuid())
+  orderNumber  Int
+  orderCode    String
+  deliveryDate DateTime?
+  status       OrderStatus @default(DRAFT)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  isDeleted    Boolean     @default(false)
+  customerId   String
+  projectId    String?
+  companyId    String
+  factoryId    String
+  description  String?
+
+  optimizations Optimization[]
+  company       Company        @relation(fields: [companyId], references: [id])
+  customer      Customer       @relation(fields: [customerId, companyId], references: [id, companyId])
+  project       Project?       @relation(fields: [projectId], references: [id])
+  factory       Factory        @relation(fields: [factoryId, companyId], references: [id, companyId])
+  items         OrderItem[]
+  packages      Package[]
+  shipment      Shipment?
+
+  @@unique([companyId, orderNumber])
+  @@unique([companyId, orderCode])
+  @@unique([id, companyId])
+  @@index([companyId])
+  @@index([factoryId])
+  @@index([customerId])
+  @@index([status])
+}
+
+model PieceProcess {
+  id            String        @id @default(uuid())
+  pieceId       String
+  processTypeId String
+  remarks       String?
+  machineId     String?
+  operatorId    String?
+  status        ProcessStatus @default(PENDING)
+  startedAt     DateTime?
+  completedAt   DateTime?
+  piece         Piece         @relation(fields: [pieceId], references: [id], onDelete: Cascade)
+  processType   ProcessType   @relation(fields: [processTypeId], references: [id])
+
+  @@unique([pieceId, processTypeId])
+}
+
+model ProcessType {
+  id            String         @id @default(uuid())
+  companyId     String
+  name          String
+  sequenceOrder Int
+  isActive      Boolean        @default(true)
+  company       Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  processes     PieceProcess[]
+
+  @@unique([companyId, name])
+  @@index([companyId])
+}
+
+model Piece {
+  id String @id @default(uuid())
+
+  pieceNumber Int
+  pieceCode   String
+  companyId   String
+
+  width     Float
+  height    Float
+  thickness Float
+  isDeleted Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  partId    String
+  barcode   String?
+  qrCode    String?
+
+  edgeBandTop    Float?
+  edgeBandBottom Float?
+  edgeBandLeft   Float?
+  edgeBandRight  Float?
+
+  optimizationPieces OptimizationPiece[]
+  packageItems       PackageItem[]
+  part               OrderPart           @relation(fields: [partId], references: [id])
+  company            Company             @relation(fields: [companyId], references: [id])
+  pieceProcesses     PieceProcess[]
+
+  //operatorId String?
+  //operator User? @relation(fields: [operatorId], references: [id])
+
+  @@unique([partId, pieceNumber])
+  @@unique([companyId, pieceCode])
+  @@index([companyId])
+  @@index([partId])
+}
+
+enum ProjectStatus {
+  PLANNING
+  IN_PROGRESS
+  COMPLETED
+  ON_HOLD
+  CANCELLED
+}
+
+model Project {
+  id          String  @id @default(uuid())
+  name        String
+  description String?
+  customerId  String
+
+  status ProjectStatus @default(PLANNING)
+
+  startDate       DateTime?
+  expectedEndDate DateTime?
+  actualEndDate   DateTime?
+
+  deliveryAddress    String?
+  deliveryAddress2   String?
+  deliveryCity       String?
+  deliveryState      String?
+  deliveryPostalCode String?
+  deliveryCountry    String? @default("India")
+
+  contactName  String?
+  contactPhone String?
+  contactEmail String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]
+  customer  Customer @relation(fields: [customerId], references: [id])
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+}
+
+model Sheet {
+  id          String @id @default(uuid())
+  sheetCode   String
+  companyId   String
+  materialId  String
+  warehouseId String
+
+  width          Float
+  height         Float
+  grainDirection GrainDirection @default(NONE)
+
+  type   SheetType
+  status SheetStatus @default(AVAILABLE)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  parentId  String?
+  material  Material  @relation(fields: [materialId, companyId], references: [id, companyId])
+  parent    Sheet?    @relation("SheetParent", fields: [parentId, companyId, materialId], references: [id, companyId, materialId], onDelete: Restrict)
+  offcuts   Sheet[]   @relation("SheetParent")
+  warehouse Warehouse @relation(fields: [warehouseId, companyId], references: [id, companyId])
+  company   Company   @relation(fields: [companyId], references: [id])
+
+  optimizationSheets    OptimizationSheet[]
+  inventoryTransactions InventoryTransaction[]
+
+  @@unique([companyId, sheetCode])
+  @@unique([id, companyId, materialId])
+  @@index([companyId])
+  @@index([companyId, status])
+  @@index([materialId])
+  @@index([warehouseId])
+  @@index([status])
+}
+
+model Shipment {
+  id           String         @id @default(uuid())
+  shipmentNo   String
+  companyId    String
+  orderId      String         @unique
+  driverId     String?
+  status       ShipmentStatus @default(PENDING)
+  dispatchDate DateTime?
+  deliveryDate DateTime?
+
+  deliveryAddress      String?
+  deliveryAddress2     String?
+  deliveryCity         String?
+  deliveryState        String?
+  deliveryPostalCode   String?
+  deliveryCountry      String?
+  deliveryInstructions String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  driver    Driver?   @relation(fields: [driverId], references: [id])
+  order     Order     @relation(fields: [orderId], references: [id])
+  company   Company   @relation(fields: [companyId], references: [id])
+  packages  Package[]
+
+  @@unique([companyId, shipmentNo])
+  @@index([companyId])
+  @@index([status])
+}
+
+model Package {
+  id            String        @id @default(uuid())
+  packageNumber Int
+  packageCode   String
+  companyId     String
+  weight        Float?
+  length        Float?
+  width         Float?
+  height        Float?
+  status        PackageStatus @default(PACKING)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  orderId       String
+  order         Order         @relation(fields: [orderId, companyId], references: [id, companyId])
+  company       Company       @relation(fields: [companyId], references: [id])
+
+  shipmentId String?
+  shipment   Shipment? @relation(fields: [shipmentId], references: [id])
+
+  items           PackageItem[]
+  packageHardware PackageHardware[]
+
+  @@unique([companyId, packageCode])
+  @@unique([orderId, packageNumber])
+  @@index([companyId])
+  @@index([shipmentId])
+}
+
+model CompanyCodeCounter {
+  companyId String
+  codeType  String
+  value     Int     @default(0)
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, codeType])
+}
+
+model PackageItem {
+  id        String @id @default(uuid())
+  packageId String
+  pieceId   String @unique
+
+  package Package @relation(fields: [packageId], references: [id])
+  piece   Piece   @relation(fields: [pieceId], references: [id])
+
+  @@index([packageId])
+}
+
+model PackageHardware {
+  id         String  @id @default(uuid())
+  packageId  String
+  hardwareId String
+  quantity   Decimal @db.Decimal(14, 3)
+
+  package     Package   @relation(fields: [packageId], references: [id])
+  hardware    Hardware  @relation(fields: [hardwareId], references: [id])
+  warehouseId String
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+
+  @@unique([packageId, hardwareId, warehouseId])
+  @@index([hardwareId])
+  @@index([warehouseId])
+}
+
+enum WarehouseStatus {
+  ACTIVE
+  INACTIVE
+  UNDER_MAINTENANCE
+}
+
+model Warehouse {
+  id       String          @id @default(uuid())
+  name     String
+  location String?
+  status   WarehouseStatus @default(ACTIVE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  contactName  String?
+  contactPhone String?
+  contactEmail String?
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  factoryId String
+  factory   Factory @relation(fields: [factoryId, companyId], references: [id, companyId])
+
+  inventory       InventoryBalance[]
+  transactions    InventoryTransaction[]
+  sheets          Sheet[]
+  packageHardware PackageHardware[]
+
+  @@unique([factoryId, name])
+  @@unique([id, companyId])
+  @@index([companyId])
+  @@index([factoryId])
+}
+
+model Hardware {
+  id   String       @id @default(cuid())
+  name String
+  code String
+  type HardwareType
+  unit HardwareUnit
+
+  brand         String?
+  finish        String?
+  specification String?
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  inventoryTransactions InventoryTransaction[]
+  inventoryBalances     InventoryBalance[]
+  packageHardware       PackageHardware[]
+  modelNumber           String?
+  size                  String?
+
+  @@unique([companyId, code])
+  @@unique([id, companyId])
+}
+
+model Machine {
+  id        String      @id @default(cuid())
+  name      String
+  code      String
+  type      MachineType
+  kerf      Float?
+  isActive  Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  factoryId String
+  factory   Factory @relation(fields: [factoryId], references: [id])
+
+  @@unique([factoryId, code])
+  @@index([factoryId, type])
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  OPERATOR
+  SALES
+}
+
+enum DriverStatus {
+  ACTIVE
+  INACTIVE
+  ON_LEAVE
+}
+
+enum VehicleType {
+  BIKE
+  SCOOTER
+  CAR
+  PICKUP
+  TRUCK
+  TEMPO
+}
+
+enum InventoryTransactionType {
+  OPENING_IN
+  OFFCUT_IN
+  SCRAP_OUT
+  PURCHASE_IN
+  PRODUCTION_OUT
+
+  TRANSFER_IN
+  TRANSFER_OUT
+
+  PACKAGE_OUT
+
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+
+  RETURN_IN
+  DAMAGE_OUT
+
+  RESERVE
+  RELEASE
+}
+
+enum MaterialType {
+  MDF
+  HDHMR
+  PLYWOOD
+  PARTICLE_BOARD
+  LAMINATE
+  ACRYLIC
+  ALUMINIUM
+  GLASS
+  MIRROR
+  OTHER
+}
+
+enum MaterialUnit {
+  SHEET
+  SQM
+  SQFT
+  KG
+}
+
+enum OrderStatus {
+  DRAFT
+  APPROVED
+  IN_PRODUCTION
+  COMPLETED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum AllocationStrategy {
+  AUTO
+  OFFCUT_ONLY
+  FULL_SHEET_ONLY
+}
+
+enum ProcessStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
+
+enum SheetStatus {
+  PENDING
+  AVAILABLE
+  RESERVED
+  IN_PRODUCTION
+  USED
+  SCRAPPED
+}
+
+enum SheetType {
+  FULL
+  OFFCUT
+}
+
+enum ShipmentStatus {
+  PENDING
+  DISPATCHED
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+
+enum PackageStatus {
+  PACKING
+  PACKED
+  LOADED
+}
+
+enum HardwareType {
+  DRAWER_SYSTEM
+  SLIDING_SYSTEM
+  LEG
+  BRACKET
+  EDGE_BAND
+  ADHESIVE
+  FASTENER
+  ACCESSORY
+  HINGE
+  HANDLE
+  CHANNEL
+  LOCK
+  SCREW
+  CONNECTOR
+  GAS_SPRING
+  OTHER
+}
+
+enum HardwareUnit {
+  PCS
+  BOX
+  PACK
+  SET
+  PAIR
+  METER
+  KG
+}
+
+enum MachineType {
+  CNC
+  PANEL_SAW
+  EDGE_BANDER
+  DRILLING
+  OTHER
+}
+
+enum InventoryReferenceType {
+  PURCHASE_ORDER
+  OPTIMIZATION
+  OPTIMIZATION_LAYOUT
+  ORDER
+  PACKAGE
+  SHIPMENT
+  TRANSFER
+  STOCK_COUNT
+}
