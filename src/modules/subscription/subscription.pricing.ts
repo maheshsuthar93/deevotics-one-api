@@ -1,6 +1,6 @@
-import { BillingCycle, Prisma, SubscriptionPricingType } from "../../generated/client";
-import type { InvoiceSupplyType } from "./subscription.validation";
-import { addBillingPeriod, calculateSubscriptionTotal } from "./subscription.utils";
+import { BillingCycle, Prisma, SubscriptionPricingType } from "../../generated/client.js";
+import type { InvoiceSupplyType } from "./subscription.validation.js";
+import { addBillingPeriod, calculateSubscriptionTotal } from "./subscription.utils.js";
 
 export type PriceSource = {
   monthlyPricePerFactory: Prisma.Decimal;

@@ -1,11 +1,11 @@
 import { Request, Response } from "express";
 import { z } from "zod";
-import { sendResponse } from "../../utils/apiResponse";
-import * as service from "./material.service";
+import { sendResponse } from "../../utils/apiResponse.js";
+import * as service from "./material.service.js";
 import {
   createMaterialSchema,
   updateMaterialSchema,
-} from "./material.validation";
+} from "./material.validation.js";
 
 const authenticatedCompanyId = (res: Response) =>
   (res.locals.authUser as { companyId: string }).companyId;

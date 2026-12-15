@@ -1,10 +1,10 @@
-import { StockError } from "./inventory-transaction.service";
+import { StockError } from "./inventory-transaction.service.js";
 import { Request, Response } from "express";
-import * as service from "./inventory-transaction.service";
+import * as service from "./inventory-transaction.service.js";
 
-import { sendResponse } from "../../utils/apiResponse";
+import { sendResponse } from "../../utils/apiResponse.js";
 import { z } from "zod";
-import { createInventoryTransactionSchema } from "./inventory-transaction.validation";
+import { createInventoryTransactionSchema } from "./inventory-transaction.validation.js";
 
 /**
  * GET /inventory-transactions

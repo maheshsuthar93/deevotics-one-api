@@ -1,9 +1,9 @@
 import { createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { UserStatus } from "../../generated/browser";
+import { UserStatus } from "../../generated/browser.js";
 
-import { env } from "../../config/env";
-import { prisma } from "../../config/prisma";
+import { env } from "../../config/env.js";
+import { prisma } from "../../config/prisma.js";
 
 const scrypt = promisify(scryptCallback);
 const KEY_LENGTH = 64;

@@ -4,7 +4,7 @@ import { z } from "zod";
 import {
   OptimizationMaterialGroupStatus,
   PackageStatus,
-} from "../../generated/browser";
+} from "../../generated/browser.js";
 
 export const createOptimizationSchema = z.object({
   orderId: z.string("orderId is required"),

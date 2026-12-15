@@ -2,15 +2,15 @@ import { Request, Response } from "express";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
-import * as service from "./order-item.service";
-import * as orderService from "../order/order.service";
+import * as service from "./order-item.service.js";
+import * as orderService from "../order/order.service.js";
 
 import {
   createOrderItemSchema,
   updateOrderItemSchema,
-} from "./order-item.validation";
+} from "./order-item.validation.js";
 
-import { sendResponse } from "../../utils/apiResponse";
+import { sendResponse } from "../../utils/apiResponse.js";
 const handleError = (
   res: Response,
   error: unknown,

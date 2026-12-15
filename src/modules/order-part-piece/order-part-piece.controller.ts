@@ -1,14 +1,14 @@
 import { Request, Response } from "express";
 import { z } from "zod";
 
-import * as service from "./order-part-piece.service";
-import * as orderItemPartService from "../order-item-part/order-item-part.service";
+import * as service from "./order-part-piece.service.js";
+import * as orderItemPartService from "../order-item-part/order-item-part.service.js";
 
-import { sendResponse } from "../../utils/apiResponse";
+import { sendResponse } from "../../utils/apiResponse.js";
 import {
   createPieceSchema,
   updatePieceSchema,
-} from "./order-part-piece.validation";
+} from "./order-part-piece.validation.js";
 
 const getActiveCompanyId = (res: Response) =>
   (res.locals.authUser as { companyId: string }).companyId;

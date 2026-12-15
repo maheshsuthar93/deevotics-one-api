@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { OptimizationLayoutStatus } from "../../generated/browser";
+import { OptimizationLayoutStatus } from "../../generated/browser.js";
 
 export const createLayoutSchema = z.object({
   materialGroupId: z.string().uuid("Invalid material group ID"),

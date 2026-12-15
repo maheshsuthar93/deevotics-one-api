@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AllocationStrategy } from "../../generated/browser";
+import { AllocationStrategy } from "../../generated/browser.js";
 
 const uuidSchema = z.string("Invalid ID");
 

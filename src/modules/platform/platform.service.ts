@@ -1,6 +1,6 @@
-import { env } from "../../config/env";
-import { prisma } from "../../config/prisma";
-import { AuthError, hashPassword, signToken, verifyPassword, verifyToken } from "../auth/auth.service";
+import { env } from "../../config/env.js";
+import { prisma } from "../../config/prisma.js";
+import { AuthError, hashPassword, signToken, verifyPassword, verifyToken } from "../auth/auth.service.js";
 
 const duration = env.PLATFORM_JWT_EXPIRES_IN;
 const expiresIn = parseInt(duration) * ({ s: 1, m: 60, h: 3600, d: 86400 }[duration.slice(-1)]!);

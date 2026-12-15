@@ -1,7 +1,7 @@
-import { changeSheet } from "../sheet/sheet.service";
-import { prisma } from "../../config/prisma";
-import { Prisma } from "../../generated/browser";
-import { isOrientationCompatible } from "../../utils/optimization/grain.util";
+import { changeSheet } from "../sheet/sheet.service.js";
+import { prisma } from "../../config/prisma.js";
+import { Prisma } from "../../generated/browser.js";
+import { isOrientationCompatible } from "../../utils/optimization/grain.util.js";
 
 async function lockGroup(tx: Prisma.TransactionClient, layoutId: string) {
   await tx.$executeRaw`SELECT g.id FROM "OptimizationMaterialGroup" g JOIN "OptimizationLayout" l ON g.id=l."materialGroupId" WHERE l.id=${layoutId} FOR UPDATE OF g`;

@@ -1,12 +1,12 @@
 import { Request, Response } from "express";
-import * as service from "./sheet.service";
+import * as service from "./sheet.service.js";
 import {
   createFullSheetSchema,
   createOffcutSheetSchema,
   sheetActionSchema,
   transferSheetSchema,
-} from "./sheet.validation";
-import { sendResponse } from "../../utils/apiResponse";
+} from "./sheet.validation.js";
+import { sendResponse } from "../../utils/apiResponse.js";
 import { z } from "zod";
 
 const authenticatedCompanyId = (res: Response) =>

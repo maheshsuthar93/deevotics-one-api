@@ -1,4 +1,4 @@
-import { BillingCycle, Prisma, SubscriptionStatus } from "../../generated/client";
+import { BillingCycle, Prisma, SubscriptionStatus } from "../../generated/client.js";
 
 export function addBillingPeriod(start: Date, cycle: BillingCycle): Date {
   const year = start.getUTCFullYear();

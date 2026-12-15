@@ -1,11 +1,11 @@
-import { prisma } from "../../config/prisma";
+import { prisma } from "../../config/prisma.js";
 import {
   OrderStatus,
   ProjectStatus,
   SheetStatus,
   SheetType,
   ShipmentStatus,
-} from "../../generated/browser";
+} from "../../generated/browser.js";
 
 export const getDashboardAnalytics = async (companyId: string) => {
   const monthStart = new Date();

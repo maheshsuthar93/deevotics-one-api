@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
-import * as service from "./dashboard.service";
-import { sendResponse } from "../../utils/apiResponse";
+import * as service from "./dashboard.service.js";
+import { sendResponse } from "../../utils/apiResponse.js";
 
 export const getDashboardAnalytics = async (req: Request, res: Response) => {
   const { companyId } = res.locals.authUser as { companyId: string };

@@ -3,11 +3,11 @@ import {
   moveStock,
   StockError,
   warehouseForStock,
-} from "../inventory-transaction/inventory-transaction.service";
-import { prisma } from "../../config/prisma";
-import { PackageStatus } from "../../generated/browser";
-import { Prisma } from "../../generated/client";
-import { nextCompanyCodeSequence } from "../../utils/companyCode";
+} from "../inventory-transaction/inventory-transaction.service.js";
+import { prisma } from "../../config/prisma.js";
+import { PackageStatus } from "../../generated/browser.js";
+import { Prisma } from "../../generated/client.js";
+import { nextCompanyCodeSequence } from "../../utils/companyCode.js";
 
 /**
  * Package numbers are per order; package codes are per company.

@@ -1,36 +1,36 @@
 import { Router } from "express";
-import userRoutes from "./modules/user/user.routes";
-import orderRoutes from "./modules/order/order.routes"; // Import order routes
-import customerRoutes from "./modules/customer/customer.routes"; // Import customer routes
-import projectRoutes from "./modules/project/project.routes"; // Import project routes
-import driverRoutes from "./modules/driver/driver.routes"; // Import driver routes
-import companyRoutes from "./modules/company/company.routes"; // Import company routes
-import orderItemRoutes from "./modules/order-item/order-item.routes"; // Import order item routes
-import orderItemPartRoutes from "./modules/order-item-part/order-item-part.routes"; // Import order item part routes
-import orderPartPieceRoutes from "./modules/order-part-piece/order-part-piece.routes"; // Import order part piece routes
-import pieceProcessTypeRoutes from "./modules/piece-process-type/piece-process-type.routes"; // Import piece process type routes
-import pieceProcessRoutes from "./modules/piece-process/piece-process.routes"; // Import piece process routes
-import warehouseRoutes from "./modules/warehouse/warehouse.routes"; // Import warehouse routes
-import materialRoutes from "./modules/material/material.routes"; // Import material routes
-import sheetRoutes from "./modules/sheet/sheet.routes"; // Import sheet routes
-import hardwareRoutes from "./modules/hardware/hardware.routes"; // Import hardware routes
-import packageRoutes from "./modules/package/package.routes"; // Import package routes
-import shipmentRoutes from "./modules/shipment/shipment.routes"; // Import shipment routes
-import inventoryBalanceRoutes from "./modules/inventory-balance/inventory-balance.routes"; // Import inventory balance routes
-import inventoryTransactionRoutes from "./modules/inventory-transaction/inventory-transaction.routes"; // Import inventory transaction routes
-import dashboardRoutes from "./modules/dashboard/dashboard.routes"; // Import dashboard routes
-import optimizationRoutes from "./modules/optimization/optimization.routes"; // Import optimization routes
-import optimizationMaterialGroupRoutes from "./modules/optimization-material-group/optimization-material-group.routes"; // Import optimization material group routes
-import optimizationSheetRoutes from "./modules/optimization-sheet/optimization-sheet.routes"; // Import optimization sheet routes
-import optimizationLayoutRoutes from "./modules/optimization-layout/optimization-layout.routes"; // Import optimization layout routes
-import factoryRoutes from "./modules/factory/factory.routes"; // Import factory routes
-import machineRoutes from "./modules/machine/machine.routes";
-import authRoutes from "./modules/auth/auth.routes";
-import { authenticate } from "./modules/auth/auth.middleware";
-import { authorizeModule } from "./middleware/authorization";
-import subscriptionRoutes from "./modules/subscription/subscription.routes";
-import platformRoutes from "./modules/platform/platform.routes";
-import { sendResponse } from "./utils/apiResponse";
+import userRoutes from "./modules/user/user.routes.js";
+import orderRoutes from "./modules/order/order.routes.js"; // Import order routes
+import customerRoutes from "./modules/customer/customer.routes.js"; // Import customer routes
+import projectRoutes from "./modules/project/project.routes.js"; // Import project routes
+import driverRoutes from "./modules/driver/driver.routes.js"; // Import driver routes
+import companyRoutes from "./modules/company/company.routes.js"; // Import company routes
+import orderItemRoutes from "./modules/order-item/order-item.routes.js"; // Import order item routes
+import orderItemPartRoutes from "./modules/order-item-part/order-item-part.routes.js"; // Import order item part routes
+import orderPartPieceRoutes from "./modules/order-part-piece/order-part-piece.routes.js"; // Import order part piece routes
+import pieceProcessTypeRoutes from "./modules/piece-process-type/piece-process-type.routes.js"; // Import piece process type routes
+import pieceProcessRoutes from "./modules/piece-process/piece-process.routes.js"; // Import piece process routes
+import warehouseRoutes from "./modules/warehouse/warehouse.routes.js"; // Import warehouse routes
+import materialRoutes from "./modules/material/material.routes.js"; // Import material routes
+import sheetRoutes from "./modules/sheet/sheet.routes.js"; // Import sheet routes
+import hardwareRoutes from "./modules/hardware/hardware.routes.js"; // Import hardware routes
+import packageRoutes from "./modules/package/package.routes.js"; // Import package routes
+import shipmentRoutes from "./modules/shipment/shipment.routes.js"; // Import shipment routes
+import inventoryBalanceRoutes from "./modules/inventory-balance/inventory-balance.routes.js"; // Import inventory balance routes
+import inventoryTransactionRoutes from "./modules/inventory-transaction/inventory-transaction.routes.js"; // Import inventory transaction routes
+import dashboardRoutes from "./modules/dashboard/dashboard.routes.js"; // Import dashboard routes
+import optimizationRoutes from "./modules/optimization/optimization.routes.js"; // Import optimization routes
+import optimizationMaterialGroupRoutes from "./modules/optimization-material-group/optimization-material-group.routes.js"; // Import optimization material group routes
+import optimizationSheetRoutes from "./modules/optimization-sheet/optimization-sheet.routes.js"; // Import optimization sheet routes
+import optimizationLayoutRoutes from "./modules/optimization-layout/optimization-layout.routes.js"; // Import optimization layout routes
+import factoryRoutes from "./modules/factory/factory.routes.js"; // Import factory routes
+import machineRoutes from "./modules/machine/machine.routes.js";
+import authRoutes from "./modules/auth/auth.routes.js";
+import { authenticate } from "./modules/auth/auth.middleware.js";
+import { authorizeModule } from "./middleware/authorization.js";
+import subscriptionRoutes from "./modules/subscription/subscription.routes.js";
+import platformRoutes from "./modules/platform/platform.routes.js";
+import { sendResponse } from "./utils/apiResponse.js";
 const router = Router();
 router.use("/platform", platformRoutes);
 

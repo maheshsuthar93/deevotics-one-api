@@ -1,5 +1,5 @@
-import { PaymentProvider } from "../../../generated/client";
-import { createTrustedVerification, PaymentAttempt, PaymentInitiationResult, PaymentProviderAdapter, VerifiedPaymentResult } from "./payment-provider";
+import { PaymentProvider } from "../../../generated/client.js";
+import { createTrustedVerification, PaymentAttempt, PaymentInitiationResult, PaymentProviderAdapter, VerifiedPaymentResult } from "./payment-provider.js";
 
 /**
  * Manual transfers happen outside Deevotics One. This adapter only accepts an

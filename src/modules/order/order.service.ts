@@ -1,7 +1,7 @@
-import { prisma } from "../../config/prisma";
-import { Prisma } from "../../generated/browser";
-import { nextCompanyCodeSequence } from "../../utils/companyCode";
-import { OrderStatus, ProcessStatus } from "../../generated/browser";
+import { prisma } from "../../config/prisma.js";
+import { Prisma } from "../../generated/browser.js";
+import { nextCompanyCodeSequence } from "../../utils/companyCode.js";
+import { OrderStatus, ProcessStatus } from "../../generated/browser.js";
 type CreateOrderData = Prisma.OrderUncheckedCreateInput;
 
 type UpdateOrderData = Prisma.OrderUncheckedUpdateInput;

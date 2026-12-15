@@ -1,10 +1,10 @@
-import { BillingCycle, Prisma, SubscriptionInvoiceType, SubscriptionPricingType } from "../../generated/client";
+import { BillingCycle, Prisma, SubscriptionInvoiceType, SubscriptionPricingType } from "../../generated/client.js";
 import { randomUUID } from "node:crypto";
-import { prisma } from "../../config/prisma";
-import { runSerializable } from "./serializable-transaction";
-import { calculateFactoryUpgradeProration, calculateInvoiceTax, recurringAmount, resolveUnitPrice } from "./subscription.pricing";
-import { addBillingPeriod } from "./subscription.utils";
-import type { InvoiceSupplyType, TaxRegistrationStatus } from "./subscription.validation";
+import { prisma } from "../../config/prisma.js";
+import { runSerializable } from "./serializable-transaction.js";
+import { calculateFactoryUpgradeProration, calculateInvoiceTax, recurringAmount, resolveUnitPrice } from "./subscription.pricing.js";
+import { addBillingPeriod } from "./subscription.utils.js";
+import type { InvoiceSupplyType, TaxRegistrationStatus } from "./subscription.validation.js";
 
 type TaxSnapshotInput = {
   discountAmount: string;

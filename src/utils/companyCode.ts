@@ -1,4 +1,4 @@
-import type { Prisma } from "../generated/client";
+import type { Prisma } from "../generated/client.js";
 
 export const nextCompanyCodeSequence = async (
   tx: Prisma.TransactionClient,

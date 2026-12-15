@@ -1,6 +1,6 @@
-import { classifyArea } from "../sheet/sheet.service";
-import { prisma } from "../../config/prisma";
-import { nextCompanyCodeSequence } from "../../utils/companyCode";
+import { classifyArea } from "../sheet/sheet.service.js";
+import { prisma } from "../../config/prisma.js";
+import { nextCompanyCodeSequence } from "../../utils/companyCode.js";
 
 /**
  * Get optimizations for an order.

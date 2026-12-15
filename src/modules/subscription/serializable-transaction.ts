@@ -1,5 +1,5 @@
-import { Prisma } from "../../generated/client";
-import { prisma } from "../../config/prisma";
+import { Prisma } from "../../generated/client.js";
+import { prisma } from "../../config/prisma.js";
 
 /** Retry PostgreSQL serialization conflicts; callbacks must contain DB work only. */
 export async function runSerializable<T>(

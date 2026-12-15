@@ -1,11 +1,11 @@
-import { prisma } from "../../config/prisma";
+import { prisma } from "../../config/prisma.js";
 import {
   OrderStatus,
   ProcessStatus,
   Prisma,
-} from "../../generated/client";
-import { padNumber } from "../../utils/appUtil";
-import { nextCompanyCodeSequence } from "../../utils/companyCode";
+} from "../../generated/client.js";
+import { padNumber } from "../../utils/appUtil.js";
+import { nextCompanyCodeSequence } from "../../utils/companyCode.js";
 type CreatePieceData = {
   width: number;
   height: number;

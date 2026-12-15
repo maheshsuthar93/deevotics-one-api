@@ -2,17 +2,17 @@ import { Request, Response } from "express";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
-import * as service from "./order-item-part.service";
-import * as orderItemService from "../order-item/order-item.service";
-import * as materialService from "../material/material.service";
+import * as service from "./order-item-part.service.js";
+import * as orderItemService from "../order-item/order-item.service.js";
+import * as materialService from "../material/material.service.js";
 
 import {
   createOrderItemPartSchema,
   updateOrderItemPartSchema,
-} from "./order-item-part.validation";
+} from "./order-item-part.validation.js";
 
-import { generatePartNumber } from "../../utils/appUtil";
-import { sendResponse } from "../../utils/apiResponse";
+import { generatePartNumber } from "../../utils/appUtil.js";
+import { sendResponse } from "../../utils/apiResponse.js";
 
 export const downloadPartsTemplate = (_req: Request, res: Response) => {
   return res.download(

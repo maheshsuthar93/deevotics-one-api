@@ -1,13 +1,13 @@
 import { Request, Response } from "express";
 import { z } from "zod";
 
-import { handleError, sendResponse } from "../../utils/apiResponse";
-import * as service from "./subscription.service";
-import * as validation from "./subscription.validation";
-import { ManualPaymentProvider } from "./payment-providers/manual-payment.provider";
-import { paymentSettlementService } from "./payment-settlement.service";
-import { createManualPaymentAttempt } from "./payment-attempt.service";
-import * as invoiceService from "./subscription-invoice.service";
+import { handleError, sendResponse } from "../../utils/apiResponse.js";
+import * as service from "./subscription.service.js";
+import * as validation from "./subscription.validation.js";
+import { ManualPaymentProvider } from "./payment-providers/manual-payment.provider.js";
+import { paymentSettlementService } from "./payment-settlement.service.js";
+import { createManualPaymentAttempt } from "./payment-attempt.service.js";
+import * as invoiceService from "./subscription-invoice.service.js";
 
 type AuthUser = {
   id: string;

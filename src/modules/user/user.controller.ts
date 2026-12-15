@@ -1,10 +1,10 @@
 import { Request, Response } from "express";
 
-import * as service from "./user.service";
+import * as service from "./user.service.js";
 
-import { sendResponse, handleError } from "../../utils/apiResponse";
+import { sendResponse, handleError } from "../../utils/apiResponse.js";
 
-import { createUserSchema, updateUserSchema } from "./user.validation";
+import { createUserSchema, updateUserSchema } from "./user.validation.js";
 
 const userScope = (res: Response) => ({
   companyId: (res.locals.selectedCompanyId ?? res.locals.authUser.companyId) as string,

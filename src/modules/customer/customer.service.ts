@@ -1,6 +1,6 @@
-import { Prisma } from "../../generated/client";
-import { CustomerStatus } from "../../generated/browser";
-import { prisma } from "../../config/prisma";
+import { Prisma } from "../../generated/client.js";
+import { CustomerStatus } from "../../generated/browser.js";
+import { prisma } from "../../config/prisma.js";
 
 type CreateCustomerData = {
   companyId: string;

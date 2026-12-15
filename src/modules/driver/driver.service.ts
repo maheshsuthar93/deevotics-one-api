@@ -1,5 +1,5 @@
-import { Prisma, VehicleType } from "../../generated/client";
-import { prisma } from "../../config/prisma";
+import { Prisma, VehicleType } from "../../generated/client.js";
+import { prisma } from "../../config/prisma.js";
 
 type CreateDriverData = {
   companyId: string;

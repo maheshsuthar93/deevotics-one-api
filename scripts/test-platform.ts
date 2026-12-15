@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import app from "../src/app";
-import { env } from "../src/config/env";
-import { prisma } from "../src/config/prisma";
-import { hashPassword, signToken } from "../src/modules/auth/auth.service";
+import app from "../src/app.js";
+import { env } from "../src/config/env.js";
+import { prisma } from "../src/config/prisma.js";
+import { hashPassword, signToken } from "../src/modules/auth/auth.service.js";
 
 const url = new URL(env.DATABASE_URL);
 assert.ok(env.NODE_ENV !== "production" && ["localhost","127.0.0.1"].includes(url.hostname)

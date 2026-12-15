@@ -1,6 +1,6 @@
-import { prisma } from "../../config/prisma";
-import { Prisma } from "../../generated/client";
-import { nextCompanyCodeSequence } from "../../utils/companyCode";
+import { prisma } from "../../config/prisma.js";
+import { Prisma } from "../../generated/client.js";
+import { nextCompanyCodeSequence } from "../../utils/companyCode.js";
 
 type MachineQuery = {
   companyId: string;

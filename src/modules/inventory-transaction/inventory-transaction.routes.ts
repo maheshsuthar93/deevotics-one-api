@@ -1,5 +1,5 @@
 import { Router } from "express";
-import * as controller from "./inventory-transaction.controller";
+import * as controller from "./inventory-transaction.controller.js";
 
 const router = Router();
 

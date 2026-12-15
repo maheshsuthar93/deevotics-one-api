@@ -1,6 +1,6 @@
-import { AllocationStrategy } from "../../generated/browser";
-import { prisma } from "../../config/prisma";
-import { Prisma } from "../../generated/client";
+import { AllocationStrategy } from "../../generated/browser.js";
+import { prisma } from "../../config/prisma.js";
+import { Prisma } from "../../generated/client.js";
 import * as XLSX from "xlsx";
 type CreateOrderItemData = {
   orderId: string;

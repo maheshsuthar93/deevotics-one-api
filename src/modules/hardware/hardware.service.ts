@@ -3,9 +3,9 @@ import {
   moveStock,
   setMinimum,
   warehouseForStock,
-} from "../inventory-transaction/inventory-transaction.service";
-import { prisma } from "../../config/prisma";
-import { Prisma } from "../../generated/client";
+} from "../inventory-transaction/inventory-transaction.service.js";
+import { prisma } from "../../config/prisma.js";
+import { Prisma } from "../../generated/client.js";
 
 export interface GetHardwaresParams {
   companyId: string;

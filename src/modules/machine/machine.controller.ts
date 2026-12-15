@@ -1,11 +1,11 @@
 import { Request, Response } from "express";
-import * as service from "./machine.service";
+import * as service from "./machine.service.js";
 import {
   createMachineSchema,
   machineQuerySchema,
   updateMachineSchema,
-} from "./machine.validation";
-import { handleError, sendResponse } from "../../utils/apiResponse";
+} from "./machine.validation.js";
+import { handleError, sendResponse } from "../../utils/apiResponse.js";
 
 const authenticatedCompanyId = (res: Response) =>
   (res.locals.authUser as { companyId: string }).companyId;

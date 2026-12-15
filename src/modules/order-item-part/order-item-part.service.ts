@@ -1,5 +1,5 @@
-import { prisma } from "../../config/prisma";
-import { Prisma } from "../../generated/client";
+import { prisma } from "../../config/prisma.js";
+import { Prisma } from "../../generated/client.js";
 import * as XLSX from "xlsx";
 const numericFields = ["width", "height", "thickness", "quantity"] as const;
 const edgeFields = [

@@ -6,7 +6,7 @@ import {
   SubscriptionPaymentStatus,
   SubscriptionPricingType,
   SubscriptionStatus,
-} from "../../generated/browser";
+} from "../../generated/browser.js";
 
 const id = z.uuid();
 const money = z

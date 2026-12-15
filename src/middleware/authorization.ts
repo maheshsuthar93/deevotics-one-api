@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from "express";
-import { UserRole } from "../generated/client";
-import { sendResponse } from "../utils/apiResponse";
-import { checkCompanySubscriptionAccess } from "../modules/subscription/subscription.service";
+import { UserRole } from "../generated/client.js";
+import { sendResponse } from "../utils/apiResponse.js";
+import { checkCompanySubscriptionAccess } from "../modules/subscription/subscription.service.js";
 
 type Resource =
   | "companies" | "users" | "orders" | "customers" | "projects"

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import * as controller from "./piece-process.controller";
+import * as controller from "./piece-process.controller.js";
 
 const router = Router();
 

@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
-import * as service from "./inventory-balance.service";
-import { sendResponse } from "../../utils/apiResponse";
+import * as service from "./inventory-balance.service.js";
+import { sendResponse } from "../../utils/apiResponse.js";
 
 export const getInventoryAnalytics = async (req: Request, res: Response) => {
   try {

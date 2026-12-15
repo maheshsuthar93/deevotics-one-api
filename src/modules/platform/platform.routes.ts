@@ -1,14 +1,14 @@
 import { Router, type RequestHandler } from "express";
-import { handleError, sendResponse } from "../../utils/apiResponse";
-import { AuthError } from "../auth/auth.service";
-import { loginSchema } from "../auth/auth.validation";
-import * as companies from "../company/company.controller";
-import { getCompanyById } from "../company/company.service";
-import { getFactories } from "../factory/factory.controller";
-import { getUsers, createUser, updateUser } from "../user/user.controller";
-import { platformSubscriptions } from "../subscription/subscription.routes";
-import { changePasswordSchema, companyParams } from "./platform.validation";
-import * as service from "./platform.service";
+import { handleError, sendResponse } from "../../utils/apiResponse.js";
+import { AuthError } from "../auth/auth.service.js";
+import { loginSchema } from "../auth/auth.validation.js";
+import * as companies from "../company/company.controller.js";
+import { getCompanyById } from "../company/company.service.js";
+import { getFactories } from "../factory/factory.controller.js";
+import { getUsers, createUser, updateUser } from "../user/user.controller.js";
+import { platformSubscriptions } from "../subscription/subscription.routes.js";
+import { changePasswordSchema, companyParams } from "./platform.validation.js";
+import * as service from "./platform.service.js";
 
 const router = Router();
 const attempts = new Map<string, { count: number; until: number }>();

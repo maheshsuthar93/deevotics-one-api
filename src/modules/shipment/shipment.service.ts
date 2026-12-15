@@ -1,6 +1,6 @@
-import { prisma } from "../../config/prisma";
-import { OrderStatus, Prisma, ShipmentStatus } from "../../generated/browser";
-import { nextCompanyCodeSequence } from "../../utils/companyCode";
+import { prisma } from "../../config/prisma.js";
+import { OrderStatus, Prisma, ShipmentStatus } from "../../generated/browser.js";
+import { nextCompanyCodeSequence } from "../../utils/companyCode.js";
 
 const allowedShipmentTransitions: Record<ShipmentStatus, ShipmentStatus[]> = {
   [ShipmentStatus.PENDING]: [

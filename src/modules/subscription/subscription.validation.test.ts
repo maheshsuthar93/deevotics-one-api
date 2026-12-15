@@ -9,7 +9,7 @@ import {
   paidSchema,
   paymentSchema,
   planSchema,
-} from "./subscription.validation";
+} from "./subscription.validation.js";
 
 test("validates plan requirements and decimal string prices", () => {
   const plan = planSchema.parse({

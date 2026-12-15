@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Prisma } from "../../generated/client";
-import { ManualPaymentProvider } from "./payment-providers/manual-payment.provider";
-import { assertResultMatchesPayment } from "./payment-settlement.service";
+import { Prisma } from "../../generated/client.js";
+import { ManualPaymentProvider } from "./payment-providers/manual-payment.provider.js";
+import { assertResultMatchesPayment } from "./payment-settlement.service.js";
 
 const paymentAttempt = {
   id: "attempt-1",

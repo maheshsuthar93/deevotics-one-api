@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { UserRole, UserStatus } from "../../generated/browser";
+import { UserRole, UserStatus } from "../../generated/browser.js";
 
 export const createUserSchema = z.object({
   name: z

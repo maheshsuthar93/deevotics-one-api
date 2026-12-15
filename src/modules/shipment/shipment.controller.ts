@@ -1,10 +1,10 @@
 import { Request, Response } from "express";
-import * as service from "./shipment.service";
-import { handleError, sendResponse } from "../../utils/apiResponse";
+import * as service from "./shipment.service.js";
+import { handleError, sendResponse } from "../../utils/apiResponse.js";
 import {
   createShipmentSchema,
   updateShipmentSchema,
-} from "./shipment.validation";
+} from "./shipment.validation.js";
 import { z } from "zod";
 
 const getAuthenticatedCompanyId = (res: Response) =>

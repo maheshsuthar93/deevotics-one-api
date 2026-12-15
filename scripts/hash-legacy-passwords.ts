@@ -1,5 +1,5 @@
-import { prisma } from "../src/config/prisma";
-import { hashPassword } from "../src/modules/auth/auth.service";
+import { prisma } from "../src/config/prisma.js";
+import { hashPassword } from "../src/modules/auth/auth.service.js";
 
 const applyChanges = process.argv.includes("--apply");
 const users = await prisma.user.findMany({

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GrainDirection } from "../../generated/browser";
+import { GrainDirection } from "../../generated/browser.js";
 
 const uuidSchema = z.string().uuid("Invalid ID");
 

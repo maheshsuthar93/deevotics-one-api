@@ -1,6 +1,6 @@
-import { stockView } from "../inventory-transaction/inventory-transaction.service";
-import { Prisma, type InventoryBalance } from "../../generated/client";
-import { prisma } from "../../config/prisma";
+import { stockView } from "../inventory-transaction/inventory-transaction.service.js";
+import { Prisma, type InventoryBalance } from "../../generated/client.js";
+import { prisma } from "../../config/prisma.js";
 
 export const getInventoryAnalytics = async (companyId: string) => {
   const where = { warehouse: { companyId } };

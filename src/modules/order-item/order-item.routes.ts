@@ -1,6 +1,6 @@
 import { Router } from "express";
 import multer from "multer";
-import * as controller from "./order-item.controller";
+import * as controller from "./order-item.controller.js";
 
 const router = Router();
 

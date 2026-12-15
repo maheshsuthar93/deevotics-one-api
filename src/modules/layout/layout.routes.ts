@@ -1,5 +1,5 @@
 import { Router } from "express";
-import * as controller from "./layout.controller";
+import * as controller from "./layout.controller.js";
 
 const router = Router();
 router.get("/", controller.getLayout);

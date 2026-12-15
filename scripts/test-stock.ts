@@ -1,19 +1,19 @@
 // Use only an isolated migrated database. Fixtures are retained for inspection.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { prisma as db } from "../src/config/prisma";
-import { runOptimizationMaterialGroup } from "../src/modules/optimization-material-group/optimization-material-group.service";
-import * as sheets from "../src/modules/sheet/sheet.service";
-import * as layouts from "../src/modules/optimization-layout/optimization-layout.service";
-import * as packages from "../src/modules/package/package.service";
-import { createInventoryTransaction as move } from "../src/modules/inventory-transaction/inventory-transaction.service";
-import { getInventoryBalances } from "../src/modules/inventory-balance/inventory-balance.service";
+import { prisma as db } from "../src/config/prisma.js";
+import { runOptimizationMaterialGroup } from "../src/modules/optimization-material-group/optimization-material-group.service.js";
+import * as sheets from "../src/modules/sheet/sheet.service.js";
+import * as layouts from "../src/modules/optimization-layout/optimization-layout.service.js";
+import * as packages from "../src/modules/package/package.service.js";
+import { createInventoryTransaction as move } from "../src/modules/inventory-transaction/inventory-transaction.service.js";
+import { getInventoryBalances } from "../src/modules/inventory-balance/inventory-balance.service.js";
 import {
   createHardware,
   updateHardware,
-} from "../src/modules/hardware/hardware.service";
-import { updateMaterial } from "../src/modules/material/material.service";
-import { classifyRemainingArea } from "../src/modules/optimization/optimization.service";
+} from "../src/modules/hardware/hardware.service.js";
+import { updateMaterial } from "../src/modules/material/material.service.js";
+import { classifyRemainingArea } from "../src/modules/optimization/optimization.service.js";
 
 async function run() {
   const url = new URL(process.env.DATABASE_URL!);

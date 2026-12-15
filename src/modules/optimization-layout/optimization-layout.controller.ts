@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from "express";
-import * as optimizationLayoutService from "./optimization-layout.service";
-import { sendResponse } from "../../utils/apiResponse";
+import * as optimizationLayoutService from "./optimization-layout.service.js";
+import { sendResponse } from "../../utils/apiResponse.js";
 import { log } from "console";
 
 export const getOptimizationLayoutById = async (

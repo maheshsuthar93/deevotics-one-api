@@ -1,11 +1,11 @@
 import { Request, Response } from "express";
-import * as service from "./optimization.service";
+import * as service from "./optimization.service.js";
 import { log } from "console";
-import { sendResponse } from "../../utils/apiResponse";
+import { sendResponse } from "../../utils/apiResponse.js";
 import {
   createOptimizationSchema,
   classifyRemainingAreaSchema,
-} from "./optimization.validation";
+} from "./optimization.validation.js";
 import { z } from "zod";
 
 export const createOptimization = async (req: Request, res: Response) => {

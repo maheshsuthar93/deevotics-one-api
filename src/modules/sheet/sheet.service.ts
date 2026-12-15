@@ -1,11 +1,11 @@
-import { prisma } from "../../config/prisma";
+import { prisma } from "../../config/prisma.js";
 import {
   InventoryTransactionType,
   SheetStatus,
   SheetType,
-} from "../../generated/browser";
-import { Prisma } from "../../generated/client";
-import { nextCompanyCodeSequence } from "../../utils/companyCode";
+} from "../../generated/browser.js";
+import { Prisma } from "../../generated/client.js";
+import { nextCompanyCodeSequence } from "../../utils/companyCode.js";
 
 import { randomUUID } from "node:crypto";
 import {
@@ -13,8 +13,8 @@ import {
   moveStock,
   StockError,
   warehouseForStock,
-} from "../inventory-transaction/inventory-transaction.service";
-import type { Sheet, GrainDirection } from "../../generated/client";
+} from "../inventory-transaction/inventory-transaction.service.js";
+import type { Sheet, GrainDirection } from "../../generated/client.js";
 type CreateFullSheetInput = {
   materialId: string;
   warehouseId: string;

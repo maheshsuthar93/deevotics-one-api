@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ProjectStatus } from "../../generated/browser";
+import { ProjectStatus } from "../../generated/browser.js";
 
 export const createProjectSchema = z.object({
   name: z

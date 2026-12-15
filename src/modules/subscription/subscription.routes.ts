@@ -1,5 +1,5 @@
 import { Router } from "express";
-import * as c from "./subscription.controller";
+import * as c from "./subscription.controller.js";
 
 export const platformSubscriptions = Router();
 const router = Router();

@@ -1,5 +1,5 @@
-import { prisma } from "../../config/prisma";
-import { MaterialType, Prisma } from "../../generated/browser";
+import { prisma } from "../../config/prisma.js";
+import { MaterialType, Prisma } from "../../generated/browser.js";
 
 export const getMaterials = async (
   companyId: string,

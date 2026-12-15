@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
-import { handleError, sendResponse } from "../../utils/apiResponse";
-import * as service from "./auth.service";
-import { loginSchema } from "./auth.validation";
+import { handleError, sendResponse } from "../../utils/apiResponse.js";
+import * as service from "./auth.service.js";
+import { loginSchema } from "./auth.validation.js";
 
 export const login = async (req: Request, res: Response) => {
   try {

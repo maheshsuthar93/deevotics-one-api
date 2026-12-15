@@ -1,10 +1,10 @@
 import { Request, Response } from "express";
 import { z } from "zod";
 
-import * as service from "./factory.service";
-import { createFactorySchema, updateFactorySchema } from "./factory.validation";
+import * as service from "./factory.service.js";
+import { createFactorySchema, updateFactorySchema } from "./factory.validation.js";
 
-import { handleError, sendResponse } from "../../utils/apiResponse";
+import { handleError, sendResponse } from "../../utils/apiResponse.js";
 
 const authenticatedCompanyId = (res: Response) =>
   (res.locals.authUser as { companyId: string }).companyId;

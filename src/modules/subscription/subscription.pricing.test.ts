@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Prisma } from "../../generated/client";
+import { Prisma } from "../../generated/client.js";
 import {
   calculateFactoryUpgradeProration,
   calculateInvoiceTax,
   resolveUnitPrice,
-} from "./subscription.pricing";
+} from "./subscription.pricing.js";
 
 const decimal = (value: string) => new Prisma.Decimal(value);
 

@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response, Router } from "express";
-import { UserRole } from "../../generated/client";
-import { sendResponse } from "../../utils/apiResponse";
-import * as controller from "./piece-process-type.controller";
+import { UserRole } from "../../generated/client.js";
+import { sendResponse } from "../../utils/apiResponse.js";
+import * as controller from "./piece-process-type.controller.js";
 
 const router = Router();
 

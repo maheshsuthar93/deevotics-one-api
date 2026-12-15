@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { PaymentProvider, Prisma } from "../../generated/client";
-import { prisma } from "../../config/prisma";
-import { ManualPaymentProvider } from "./payment-providers/manual-payment.provider";
-import { runSerializable } from "./serializable-transaction";
-import type { ManualPaymentMethod } from "./subscription.validation";
+import { PaymentProvider, Prisma } from "../../generated/client.js";
+import { prisma } from "../../config/prisma.js";
+import { ManualPaymentProvider } from "./payment-providers/manual-payment.provider.js";
+import { runSerializable } from "./serializable-transaction.js";
+import type { ManualPaymentMethod } from "./subscription.validation.js";
 
 export async function createManualPaymentAttempt(input: {
   companyId: string;

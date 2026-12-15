@@ -1,9 +1,9 @@
 import { Request, Response } from "express";
 import { z } from "zod";
 
-import * as service from "./order.service";
-import { createOrderSchema, updateOrderSchema } from "./order.validation";
-import { sendResponse } from "../../utils/apiResponse";
+import * as service from "./order.service.js";
+import { createOrderSchema, updateOrderSchema } from "./order.validation.js";
+import { sendResponse } from "../../utils/apiResponse.js";
 
 const getPaginationParams = (req: Request) => {
   const page = Math.max(Number(req.query.page) || 1, 1);

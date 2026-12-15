@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isOrientationCompatible } from "./grain.util";
+import { isOrientationCompatible } from "./grain.util.js";
 
 test("grain off permits rotation when rotatable", () => {
   assert.equal(

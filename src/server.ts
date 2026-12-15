@@ -1,11 +1,11 @@
-import app from "./app";
-import { env } from "./config/env";
+import app from "./app.js";
+import { env } from "./config/env.js";
 import {
   generateSubscriptionReminders,
   processExpiry,
-} from "./modules/subscription/subscription.service";
-import { applyDuePaidInvoiceEntitlements } from "./modules/subscription/subscription-entitlement.service";
-import { expirePendingInvoiceQuotes } from "./modules/subscription/subscription-invoice.service";
+} from "./modules/subscription/subscription.service.js";
+import { applyDuePaidInvoiceEntitlements } from "./modules/subscription/subscription-entitlement.service.js";
+import { expirePendingInvoiceQuotes } from "./modules/subscription/subscription-invoice.service.js";
 
 app.listen(env.PORT, () => {
   console.log(`Deevotics One API running on port ${env.PORT}`);

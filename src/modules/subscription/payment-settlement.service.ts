@@ -1,8 +1,8 @@
-import { PaymentProvider, Prisma } from "../../generated/client";
-import { prisma } from "../../config/prisma";
-import { applyPaidInvoiceEntitlement } from "./subscription-entitlement.service";
-import { isTrustedVerification, VerifiedPaymentResult } from "./payment-providers/payment-provider";
-import { runSerializable } from "./serializable-transaction";
+import { PaymentProvider, Prisma } from "../../generated/client.js";
+import { prisma } from "../../config/prisma.js";
+import { applyPaidInvoiceEntitlement } from "./subscription-entitlement.service.js";
+import { isTrustedVerification, VerifiedPaymentResult } from "./payment-providers/payment-provider.js";
+import { runSerializable } from "./serializable-transaction.js";
 
 export function assertResultMatchesPayment(
   payment: { id: string; provider: PaymentProvider; amount: Prisma.Decimal; currency: string },

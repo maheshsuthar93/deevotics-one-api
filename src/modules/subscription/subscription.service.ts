@@ -1,8 +1,8 @@
-import { SubscriptionPaymentStatus, SubscriptionInvoiceStatus, BillingCycle, Prisma, SubscriptionActivityType, SubscriptionStatus } from "../../generated/client";
-import { prisma } from "../../config/prisma";
-import { applyDuePaidInvoiceEntitlements } from "./subscription-entitlement.service";
-import { runSerializable } from "./serializable-transaction";
-import type { ManualPaymentMethod } from "./subscription.validation";
+import { SubscriptionPaymentStatus, SubscriptionInvoiceStatus, BillingCycle, Prisma, SubscriptionActivityType, SubscriptionStatus } from "../../generated/client.js";
+import { prisma } from "../../config/prisma.js";
+import { applyDuePaidInvoiceEntitlements } from "./subscription-entitlement.service.js";
+import { runSerializable } from "./serializable-transaction.js";
+import type { ManualPaymentMethod } from "./subscription.validation.js";
 import {
   calculateSubscriptionTotal,
   gracePeriodEnd,
@@ -11,7 +11,7 @@ import {
   subscriptionAllowsOperationalWrite,
   effectiveSubscriptionStatus,
   effectiveFactoryLimit,
-} from "./subscription.utils";
+} from "./subscription.utils.js";
 
 const currentStatuses: SubscriptionStatus[] = ["PENDING", "TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"];
 function fail(message: string): never { throw new Error(message); }

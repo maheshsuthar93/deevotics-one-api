@@ -1,13 +1,13 @@
 import { Request, Response } from "express";
 
-import * as service from "./customer.service";
+import * as service from "./customer.service.js";
 
-import { sendResponse, handleError } from "../../utils/apiResponse";
+import { sendResponse, handleError } from "../../utils/apiResponse.js";
 
 import {
   createCustomerSchema,
   updateCustomerSchema,
-} from "./customer.validation";
+} from "./customer.validation.js";
 
 const getAuthenticatedCompanyId = (res: Response) =>
   (res.locals.authUser as { companyId: string }).companyId;

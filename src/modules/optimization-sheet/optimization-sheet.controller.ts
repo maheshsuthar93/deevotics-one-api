@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
-import * as service from "./optimization-sheet.service";
+import * as service from "./optimization-sheet.service.js";
 import { log } from "console";
-import { sendResponse } from "../../utils/apiResponse";
+import { sendResponse } from "../../utils/apiResponse.js";
 import { z } from "zod";
 
 export const getOptimizationSheetById = async (req: Request, res: Response) => {

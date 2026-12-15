@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { loginSchema, platformAccountSchema } from "../auth/auth.validation";
+import { loginSchema, platformAccountSchema } from "../auth/auth.validation.js";
 
 export const changePasswordSchema = z.object({
   currentPassword: loginSchema.shape.password,

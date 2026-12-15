@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
-import * as service from "./layout.service";
-import { createLayoutSchema, updateLayoutSchema } from "./layout.validation";
-import { handleError, sendResponse } from "../../utils/apiResponse";
+import * as service from "./layout.service.js";
+import { createLayoutSchema, updateLayoutSchema } from "./layout.validation.js";
+import { handleError, sendResponse } from "../../utils/apiResponse.js";
 
 export const getLayout = async (_req: Request, res: Response) => {
   try {

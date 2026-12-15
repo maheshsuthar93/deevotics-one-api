@@ -1,15 +1,15 @@
-import { StockError } from "../inventory-transaction/inventory-transaction.service";
+import { StockError } from "../inventory-transaction/inventory-transaction.service.js";
 import { Request, Response } from "express";
-import * as service from "./hardware.service";
+import * as service from "./hardware.service.js";
 
-import { sendResponse, handleError } from "../../utils/apiResponse";
+import { sendResponse, handleError } from "../../utils/apiResponse.js";
 
 import {
   createHardwareSchema,
   updateHardwareSchema,
-} from "./hardware.validation";
+} from "./hardware.validation.js";
 
-import { generateHardwareCode } from "../../utils/appUtil";
+import { generateHardwareCode } from "../../utils/appUtil.js";
 
 export const getHardwares = async (req: Request, res: Response) => {
   try {

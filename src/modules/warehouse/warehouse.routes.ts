@@ -1,5 +1,5 @@
 import { Router } from "express";
-import * as controller from "./warehouse.controller";
+import * as controller from "./warehouse.controller.js";
 
 const router = Router();
 

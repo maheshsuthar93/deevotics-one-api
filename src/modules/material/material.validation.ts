@@ -3,7 +3,7 @@ import {
   MaterialType,
   MaterialUnit,
   GrainDirection,
-} from "../../generated/browser";
+} from "../../generated/browser.js";
 
 const description = z.string().trim().max(500).nullish();
 const dimension = z.number().positive().nullish();

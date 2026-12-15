@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Prisma } from "../../generated/client";
+import { Prisma } from "../../generated/client.js";
 import {
   addBillingPeriod,
   calculateSubscriptionTotal,
@@ -10,7 +10,7 @@ import {
   subscriptionAllowsOperationalWrite,
   effectiveSubscriptionStatus,
   effectiveFactoryLimit,
-} from "./subscription.utils";
+} from "./subscription.utils.js";
 
 test("calculates monthly factory pricing using decimal arithmetic", () => {
   assert.equal(calculateSubscriptionTotal(new Prisma.Decimal("199.95"), 3).toFixed(2), "599.85");

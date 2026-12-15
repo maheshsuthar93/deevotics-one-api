@@ -1,7 +1,7 @@
-import { Prisma, UserRole } from "../../generated/client";
-import { UserStatus } from "../../generated/browser";
-import { prisma } from "../../config/prisma";
-import { hashPassword } from "../auth/auth.service";
+import { Prisma, UserRole } from "../../generated/client.js";
+import { UserStatus } from "../../generated/browser.js";
+import { prisma } from "../../config/prisma.js";
+import { hashPassword } from "../auth/auth.service.js";
 
 export class UserError extends Error {
   constructor(message: string, readonly statusCode: number) {

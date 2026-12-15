@@ -1,7 +1,7 @@
-import { prisma } from "../../config/prisma";
-import { sendResponse } from "../../utils/apiResponse";
+import { prisma } from "../../config/prisma.js";
+import { sendResponse } from "../../utils/apiResponse.js";
 import { Router } from "express";
-import * as controller from "./optimization-layout.controller";
+import * as controller from "./optimization-layout.controller.js";
 
 const router = Router();
 router.param("layoutId", async (_req, res, next, id) => {

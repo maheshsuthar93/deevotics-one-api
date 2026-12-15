@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
-import * as service from "./company.service";
-import { sendResponse } from "../../utils/apiResponse";
-import { createCompanySchema, updateCompanySchema } from "./company.validation";
+import * as service from "./company.service.js";
+import { sendResponse } from "../../utils/apiResponse.js";
+import { createCompanySchema, updateCompanySchema } from "./company.validation.js";
 import { z } from "zod";
 
 export const getCompanies = async (req: Request, res: Response) => {

@@ -1,7 +1,7 @@
-import { prisma } from "../../config/prisma";
-import { sendResponse } from "../../utils/apiResponse";
+import { prisma } from "../../config/prisma.js";
+import { sendResponse } from "../../utils/apiResponse.js";
 import { Router } from "express";
-import * as controller from "./package.controller";
+import * as controller from "./package.controller.js";
 
 // Package pieces are assigned through create/update using pieceIds[].
 // Hardware remains separate because it has quantities and inventory.

@@ -1,6 +1,6 @@
-import { Prisma, SubscriptionInvoiceType } from "../../generated/client";
-import { prisma } from "../../config/prisma";
-import { runSerializable } from "./serializable-transaction";
+import { Prisma, SubscriptionInvoiceType } from "../../generated/client.js";
+import { prisma } from "../../config/prisma.js";
+import { runSerializable } from "./serializable-transaction.js";
 
 export async function applyPaidInvoiceEntitlement(
   tx: Prisma.TransactionClient,

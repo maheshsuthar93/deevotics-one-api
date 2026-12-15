@@ -1,13 +1,13 @@
 import { Request, Response } from "express";
 import { z } from "zod";
-import { Prisma } from "../../generated/client";
+import { Prisma } from "../../generated/client.js";
 
-import * as service from "./piece-process.service";
-import * as orderPartPieceService from "../order-part-piece/order-part-piece.service";
-import * as pieceProcessTypeService from "../piece-process-type/piece-process-type.service";
+import * as service from "./piece-process.service.js";
+import * as orderPartPieceService from "../order-part-piece/order-part-piece.service.js";
+import * as pieceProcessTypeService from "../piece-process-type/piece-process-type.service.js";
 
-import { sendResponse } from "../../utils/apiResponse";
-import { createPieceProcessSchema } from "./piece-process.validation";
+import { sendResponse } from "../../utils/apiResponse.js";
+import { createPieceProcessSchema } from "./piece-process.validation.js";
 
 const getActiveCompanyId = (res: Response) =>
   (res.locals.authUser as { companyId: string }).companyId;

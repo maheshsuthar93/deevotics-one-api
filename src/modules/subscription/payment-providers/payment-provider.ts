@@ -1,4 +1,4 @@
-import { BillingCycle, PaymentProvider, Prisma } from "../../../generated/client";
+import { BillingCycle, PaymentProvider, Prisma } from "../../../generated/client.js";
 
 export type PaymentAttempt = {
   id: string;

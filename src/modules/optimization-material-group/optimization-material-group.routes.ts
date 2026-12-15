@@ -1,7 +1,7 @@
-import { prisma } from "../../config/prisma";
-import { sendResponse } from "../../utils/apiResponse";
+import { prisma } from "../../config/prisma.js";
+import { sendResponse } from "../../utils/apiResponse.js";
 import { Router } from "express";
-import * as controller from "./optimization-material-group.controller";
+import * as controller from "./optimization-material-group.controller.js";
 
 const router = Router();
 router.param("materialGroupId", async (_req, res, next, id) => {

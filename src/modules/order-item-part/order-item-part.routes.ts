@@ -1,8 +1,8 @@
-import { prisma } from "../../config/prisma";
-import { sendResponse } from "../../utils/apiResponse";
+import { prisma } from "../../config/prisma.js";
+import { sendResponse } from "../../utils/apiResponse.js";
 import { Router } from "express";
 import multer from "multer";
-import * as controller from "./order-item-part.controller";
+import * as controller from "./order-item-part.controller.js";
 
 const router = Router();
 router.param("id", async (_req, res, next, id) => {

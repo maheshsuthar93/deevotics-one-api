@@ -1,15 +1,15 @@
-import { StockError } from "../inventory-transaction/inventory-transaction.service";
+import { StockError } from "../inventory-transaction/inventory-transaction.service.js";
 import { Request, Response } from "express";
 import { ZodError } from "zod";
-import * as service from "./package.service";
+import * as service from "./package.service.js";
 import {
   addPackageHardwareSchema,
   createPackageSchema,
   loadPackageSchema,
   updatePackageHardwareSchema,
   updatePackageSchema,
-} from "./package.validation";
-import { sendResponse } from "../../utils/apiResponse";
+} from "./package.validation.js";
+import { sendResponse } from "../../utils/apiResponse.js";
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Internal server error";

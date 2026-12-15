@@ -3,7 +3,7 @@ import {
   OrderStatus,
   ShipmentStatus,
   AllocationStrategy,
-} from "../../generated/browser";
+} from "../../generated/browser.js";
 
 const uuidSchema = z.string("Invalid UUID format");
 

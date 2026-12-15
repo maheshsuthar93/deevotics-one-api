@@ -1,7 +1,7 @@
-import { prisma } from "../../config/prisma";
-import { Prisma } from "../../generated/browser";
-import { createOptimization } from "../optimization/optimization.service";
-import { runOptimizationMaterialGroup } from "../optimization-material-group/optimization-material-group.service";
+import { prisma } from "../../config/prisma.js";
+import { Prisma } from "../../generated/browser.js";
+import { createOptimization } from "../optimization/optimization.service.js";
+import { runOptimizationMaterialGroup } from "../optimization-material-group/optimization-material-group.service.js";
 
 export const getLayout = async () =>
   prisma.optimizationLayout.findMany({

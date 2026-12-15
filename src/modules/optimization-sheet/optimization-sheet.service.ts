@@ -1,5 +1,5 @@
 import { log } from "node:console";
-import { prisma } from "../../config/prisma";
+import { prisma } from "../../config/prisma.js";
 export const getOptimizationSheetById = async (sheetId: string) => {
   const optimizationSheet = await prisma.optimizationSheet.findUnique({
     where: {

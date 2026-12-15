@@ -1,8 +1,8 @@
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
-import { prisma } from "../src/config/prisma";
-import { hashPassword } from "../src/modules/auth/auth.service";
-import { platformAccountSchema } from "../src/modules/auth/auth.validation";
+import { prisma } from "../src/config/prisma.js";
+import { hashPassword } from "../src/modules/auth/auth.service.js";
+import { platformAccountSchema } from "../src/modules/auth/auth.validation.js";
 
 async function main() {
   const command = process.argv[2];

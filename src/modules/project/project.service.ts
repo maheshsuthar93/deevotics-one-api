@@ -1,5 +1,5 @@
-import { Prisma, ProjectStatus } from "../../generated/client";
-import { prisma } from "../../config/prisma";
+import { Prisma, ProjectStatus } from "../../generated/client.js";
+import { prisma } from "../../config/prisma.js";
 
 type CreateProjectData = {
   customerId: string;

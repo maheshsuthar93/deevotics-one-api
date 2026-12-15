@@ -2,7 +2,7 @@ import { z } from "zod";
 import {
   InventoryReferenceType,
   InventoryTransactionType,
-} from "../../generated/browser";
+} from "../../generated/browser.js";
 
 export const createInventoryTransactionSchema = z
   .object({

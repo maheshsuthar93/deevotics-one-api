@@ -1,9 +1,9 @@
 import { Request, Response } from "express";
-import * as service from "./optimization-material-group.service";
-import * as orderService from "../order/order.service";
+import * as service from "./optimization-material-group.service.js";
+import * as orderService from "../order/order.service.js";
 import { log } from "console";
-import { sendResponse } from "../../utils/apiResponse";
-import { createOptimizationSchema } from "./optimization-material-group.validation";
+import { sendResponse } from "../../utils/apiResponse.js";
+import { createOptimizationSchema } from "./optimization-material-group.validation.js";
 import { z } from "zod";
 
 export const getMaterialGroupById = async (req: Request, res: Response) => {

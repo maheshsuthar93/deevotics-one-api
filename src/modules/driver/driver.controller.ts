@@ -1,10 +1,10 @@
 import { Request, Response } from "express";
 
-import * as service from "./driver.service";
+import * as service from "./driver.service.js";
 
-import { sendResponse, handleError } from "../../utils/apiResponse";
+import { sendResponse, handleError } from "../../utils/apiResponse.js";
 
-import { createDriverSchema, updateDriverSchema } from "./driver.validation";
+import { createDriverSchema, updateDriverSchema } from "./driver.validation.js";
 
 const authenticatedCompanyId = (res: Response) =>
   (res.locals.authUser as { companyId: string }).companyId;

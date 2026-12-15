@@ -1,7 +1,7 @@
-import { prisma } from "../../config/prisma";
-import { Prisma } from "../../generated/client";
-import { enforceFactoryLicense } from "../subscription/subscription.service";
-import { runSerializable } from "../subscription/serializable-transaction";
+import { prisma } from "../../config/prisma.js";
+import { Prisma } from "../../generated/client.js";
+import { enforceFactoryLicense } from "../subscription/subscription.service.js";
+import { runSerializable } from "../subscription/serializable-transaction.js";
 
 export const getFactories = async (companyId: string) => {
   return prisma.factory.findMany({

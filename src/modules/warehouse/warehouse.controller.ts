@@ -1,12 +1,12 @@
 import { Request, Response } from "express";
-import { sendResponse, handleError } from "../../utils/apiResponse";
+import { sendResponse, handleError } from "../../utils/apiResponse.js";
 
-import * as service from "./warehouse.service";
+import * as service from "./warehouse.service.js";
 
 import {
   createWarehouseSchema,
   updateWarehouseSchema,
-} from "./warehouse.validation";
+} from "./warehouse.validation.js";
 
 const authenticatedCompanyId = (res: Response) =>
   (res.locals.authUser as { companyId: string }).companyId;

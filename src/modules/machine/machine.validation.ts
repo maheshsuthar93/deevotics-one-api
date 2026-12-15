@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MachineType } from "../../generated/browser";
+import { MachineType } from "../../generated/browser.js";
 
 export const createMachineSchema = z.object({
   name: z.string().trim().min(2).max(100),

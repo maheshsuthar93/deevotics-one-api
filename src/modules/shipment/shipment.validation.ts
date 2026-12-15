@@ -1,7 +1,7 @@
 // user.validation.ts
 
 import { z } from "zod";
-import { ShipmentStatus } from "../../generated/browser";
+import { ShipmentStatus } from "../../generated/browser.js";
 
 export const createShipmentSchema = z.object({
   orderId: z.string(),

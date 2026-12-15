@@ -1,8 +1,8 @@
 import { NextFunction, Request, Response } from "express";
-import { UserStatus } from "../../generated/browser";
-import { prisma } from "../../config/prisma";
-import { sendResponse } from "../../utils/apiResponse";
-import { verifyAccessToken } from "./auth.service";
+import { UserStatus } from "../../generated/browser.js";
+import { prisma } from "../../config/prisma.js";
+import { sendResponse } from "../../utils/apiResponse.js";
+import { verifyAccessToken } from "./auth.service.js";
 
 export async function authenticate(
   req: Request,

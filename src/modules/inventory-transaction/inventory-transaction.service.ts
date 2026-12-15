@@ -2,13 +2,13 @@ import {
   Prisma,
   type Sheet,
   type InventoryBalance,
-} from "../../generated/client";
+} from "../../generated/client.js";
 import { randomUUID } from "node:crypto";
-import { prisma } from "../../config/prisma";
+import { prisma } from "../../config/prisma.js";
 import {
   InventoryReferenceType,
   InventoryTransactionType,
-} from "../../generated/browser";
+} from "../../generated/browser.js";
 
 export interface CreateInventoryTransactionInput {
   materialId?: string;

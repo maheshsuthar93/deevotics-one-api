@@ -1,6 +1,6 @@
-import { prisma } from "../../config/prisma";
-import { Prisma } from "../../generated/client";
-import { defaultPieceProcessTypes } from "../piece-process-type/piece-process-type.defaults";
+import { prisma } from "../../config/prisma.js";
+import { Prisma } from "../../generated/client.js";
+import { defaultPieceProcessTypes } from "../piece-process-type/piece-process-type.defaults.js";
 
 export const getCompanies = async () => {
   return prisma.company.findMany({

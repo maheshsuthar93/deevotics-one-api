@@ -1,12 +1,12 @@
-import { prisma } from "../../config/prisma";
-import { calculateRemainingAreas } from "../../utils/optimization/remaining-area.util";
+import { prisma } from "../../config/prisma.js";
+import { calculateRemainingAreas } from "../../utils/optimization/remaining-area.util.js";
 import {
   OptimizationMaterialGroupStatus,
   OptimizationStatus,
   SheetType,
-} from "../../generated/browser";
-import type { Prisma } from "../../generated/client";
-import { isOrientationCompatible } from "../../utils/optimization/grain.util";
+} from "../../generated/browser.js";
+import type { Prisma } from "../../generated/client.js";
+import { isOrientationCompatible } from "../../utils/optimization/grain.util.js";
 
 type TransactionClient = Prisma.TransactionClient;
 

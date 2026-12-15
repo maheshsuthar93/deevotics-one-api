@@ -1,5 +1,5 @@
-import { Prisma } from "../../generated/client";
-import { prisma } from "../../config/prisma";
+import { Prisma } from "../../generated/client.js";
+import { prisma } from "../../config/prisma.js";
 
 export const getWarehouses = async (
   page: number,

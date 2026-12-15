@@ -1,10 +1,10 @@
 import { Request, Response } from "express";
 
-import * as service from "./project.service";
+import * as service from "./project.service.js";
 
-import { sendResponse, handleError } from "../../utils/apiResponse";
+import { sendResponse, handleError } from "../../utils/apiResponse.js";
 
-import { createProjectSchema, updateProjectSchema } from "./project.validation";
+import { createProjectSchema, updateProjectSchema } from "./project.validation.js";
 
 const getAuthenticatedCompanyId = (res: Response) =>
   (res.locals.authUser as { companyId: string }).companyId;

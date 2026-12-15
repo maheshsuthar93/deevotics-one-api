@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DriverStatus, VehicleType } from "../../generated/browser";
+import { DriverStatus, VehicleType } from "../../generated/browser.js";
 
 export const createDriverSchema = z.object({
   name: z

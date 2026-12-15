@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { WarehouseStatus } from "../../generated/browser";
+import { WarehouseStatus } from "../../generated/browser.js";
 
 export const createWarehouseSchema = z.object({
   companyId: z.string("Invalid company ID"),

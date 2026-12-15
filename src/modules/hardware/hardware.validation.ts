@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { HardwareType, HardwareUnit } from "../../generated/browser";
+import { HardwareType, HardwareUnit } from "../../generated/browser.js";
 
 export const createHardwareSchema = z.object({
   name: z.string().trim().min(2).max(100),

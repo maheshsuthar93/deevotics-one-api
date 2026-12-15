@@ -1,5 +1,5 @@
-import { prisma } from "../config/prisma";
-import { Prisma } from "../generated/browser";
+import { prisma } from "../config/prisma.js";
+import { Prisma } from "../generated/browser.js";
 
 export const MIN_OFFCUT_WIDTH = 300;
 export const MIN_OFFCUT_HEIGHT = 300;
