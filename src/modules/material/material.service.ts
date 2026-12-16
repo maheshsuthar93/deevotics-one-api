@@ -1,5 +1,59 @@
 import { prisma } from "../../config/prisma.js";
-import { MaterialType, Prisma } from "../../generated/browser.js";
+import {
+  MaterialBrand,
+  MaterialColor,
+  MaterialFinish,
+  MaterialType,
+  Prisma,
+} from "../../generated/client.js";
+import type { MaterialInput } from "./material.validation.js";
+
+const brandLabels: Record<string, string> = {
+  GREENPANEL: "Greenpanel",
+  GREENPLY: "Greenply",
+  CENTURYPLY: "CenturyPly",
+  ACTION_TESA: "Action TESA",
+  ROYALE_TOUCHE: "Royale Touche",
+};
+
+function options(
+  values: Record<string, string>,
+  labels: Record<string, string> = {},
+) {
+  return Object.fromEntries(Object.values(values).map(value => [
+    value,
+    labels[value] ?? value.split("_").map(word =>
+      word.charAt(0) + word.slice(1).toLowerCase()).join(" "),
+  ]));
+}
+
+export const materialMetadata = {
+  brand: options(MaterialBrand, brandLabels),
+  color: options(MaterialColor),
+  finish: options(MaterialFinish),
+};
+
+// Keep enum keys for edits and expose the same labels for read-only consumers.
+export function materialResponse<T extends Pick<MaterialInput, "brand" | "color" | "finish">>(row: T) {
+  const fields = ["brand", "color", "finish"] as const;
+  return {
+    ...row,
+    attributeLabels: fields.flatMap(field => {
+      const value = row[field];
+      return value ? [materialMetadata[field][value]] : [];
+    }),
+  };
+}
+
+function matchingOptions<T extends string>(values: Record<string, T>, search: string) {
+  const normalize = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, "");
+  const term = normalize(search);
+  return Object.values(values).filter(value => term && normalize(value).includes(term));
+}
+
+export function isDuplicateMaterial(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
 
 export const getMaterials = async (
   companyId: string,
@@ -12,10 +66,10 @@ export const getMaterials = async (
     companyId,
     ...(search && {
       OR: [
-        { brand: { contains: search, mode: "insensitive" } },
+        { brand: { in: matchingOptions(MaterialBrand, search) } },
         { designCode: { contains: search, mode: "insensitive" } },
-        { color: { contains: search, mode: "insensitive" } },
-        { finish: { contains: search, mode: "insensitive" } },
+        { color: { in: matchingOptions(MaterialColor, search) } },
+        { finish: { in: matchingOptions(MaterialFinish, search) } },
         { name: { contains: search, mode: "insensitive" } },
         { code: { contains: search, mode: "insensitive" } },
       ],
@@ -68,14 +122,15 @@ export const getMaterialDropdownOptions = async (companyId: string) => {
   });
 };
 
-export const createMaterial = async (companyId: string, data: any) => {
-  return prisma.material.create({
-    data: {
-      ...data,
-      companyId,
-    },
+export const createMaterial = async (companyId: string, data: MaterialInput) =>
+  prisma.$transaction(async tx => {
+    // Serialize code allocation per company and material type. The database
+    // independently enforces specification uniqueness on inserts and edits.
+    const key = JSON.stringify(["materialCode", companyId, data.type]);
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+    const code = await generateMaterialCode(tx, data.type, companyId);
+    return tx.material.create({ data: { ...data, companyId, code } });
   });
-};
 
 export const getMaterialById = async (id: string, companyId: string) => {
   return prisma.material.findFirst({ where: { id, companyId } });
@@ -84,7 +139,7 @@ export const getMaterialById = async (id: string, companyId: string) => {
 export const updateMaterial = async (
   id: string,
   companyId: string,
-  data: any,
+  data: Partial<MaterialInput>,
 ) => {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT id FROM "Material" WHERE id=${id} AND "companyId"=${companyId} FOR UPDATE`;
@@ -102,9 +157,15 @@ export const updateMaterial = async (
       "specification",
       "grainDirection",
     ] as const;
-    const changed = identity.some(
-      (k) => data[k] !== undefined && data[k] !== material[k],
-    );
+    const changed = identity.some(k => {
+      if (data[k] === undefined) return false;
+      if (k === "designCode" || k === "specification") {
+        const normalize = (v?: string | null) =>
+          (v ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+        return normalize(data[k]) !== normalize(material[k]);
+      }
+      return data[k] !== material[k];
+    });
     const updated = await tx.material.updateMany({
       where: {
         id,
@@ -149,13 +210,14 @@ const MATERIAL_CODE_PREFIX: Record<MaterialType, string> = {
   MIRROR: "MIRROR",
 };
 
-export const generateMaterialCode = async (
+const generateMaterialCode = async (
+  tx: Prisma.TransactionClient,
   type: MaterialType,
   companyId: string,
 ): Promise<string> => {
   const prefix = MATERIAL_CODE_PREFIX[type];
 
-  const lastMaterial = await prisma.material.findFirst({
+  const lastMaterial = await tx.material.findFirst({
     where: {
       companyId,
       code: { startsWith: `${prefix}-` },

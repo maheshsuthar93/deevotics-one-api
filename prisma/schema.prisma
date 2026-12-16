@@ -744,9 +744,9 @@ model Material {
   optimizationGroups    OptimizationMaterialGroup[]
 
   company        Company        @relation(fields: [companyId], references: [id])
-  brand          String?
-  color          String?
-  finish         String?
+  brand          MaterialBrand?
+  color          MaterialColor?
+  finish         MaterialFinish?
   designCode     String?
   specification  String?
   defaultWidth   Float?
@@ -1206,6 +1206,67 @@ enum InventoryTransactionType {
 
   RESERVE
   RELEASE
+}
+
+enum MaterialBrand {
+  GREENPANEL
+  GREENPLY
+  CENTURYPLY
+  ACTION_TESA
+  MERINO
+  GREENLAM
+  ROYALE_TOUCHE
+  FORMICA
+  ARCHIDPLY
+  DURO
+  KITPLY
+  VIRGO
+  GENERIC
+}
+
+enum MaterialColor {
+  WHITE
+  OFF_WHITE
+  IVORY
+  CREAM
+  BEIGE
+  BLACK
+  GREY
+  LIGHT_GREY
+  DARK_GREY
+  BROWN
+  LIGHT_BROWN
+  DARK_BROWN
+  RED
+  BLUE
+  GREEN
+  YELLOW
+  ORANGE
+  PINK
+  PURPLE
+  NATURAL
+  WALNUT
+  OAK
+  TEAK
+  WENGE
+  MAPLE
+  ASH
+}
+
+enum MaterialFinish {
+  RAW
+  MATTE
+  GLOSSY
+  HIGH_GLOSS
+  SEMI_GLOSS
+  TEXTURED
+  SUEDE
+  SATIN
+  WOOD_GRAIN
+  SUPER_MATTE
+  SOFT_TOUCH
+  EMBOSSED
+  POLISHED
 }
 
 enum MaterialType {

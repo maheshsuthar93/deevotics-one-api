@@ -10,6 +10,12 @@ import {
 const authenticatedCompanyId = (res: Response) =>
   (res.locals.authUser as { companyId: string }).companyId;
 
+export const getMaterialMetadata = (_req: Request, res: Response) =>
+  sendResponse(res, 200, "Material options fetched successfully", service.materialMetadata);
+
+const duplicateMaterial = (res: Response) =>
+  sendResponse(res, 409, "An equivalent material already exists in this company. Check the Material Master, including inactive materials.");
+
 export const getMaterials = async (req: Request, res: Response) => {
   try {
     const page = Math.max(parseInt(req.query.page as string) || 1, 1);
@@ -28,7 +34,7 @@ export const getMaterials = async (req: Request, res: Response) => {
       res,
       200,
       "Materials fetched successfully",
-      result.data,
+      result.data.map(service.materialResponse),
       result.pagination,
     );
   } catch (error) {
@@ -45,7 +51,7 @@ export const getMaterialDropdownOptions = async (
     const materials = await service.getMaterialDropdownOptions(
       authenticatedCompanyId(res),
     );
-    return sendResponse(res, 200, "Materials fetched successfully", materials);
+    return sendResponse(res, 200, "Materials fetched successfully", materials.map(service.materialResponse));
   } catch (error) {
     console.error("Error fetching material options:", error);
     return sendResponse(res, 500, "Failed to fetch materials");
@@ -60,16 +66,10 @@ export const createMaterial = async (req: Request, res: Response) => {
 
     const validatedData = createMaterialSchema.parse(req.body);
     const companyId = authenticatedCompanyId(res);
-    const code = await service.generateMaterialCode(
-      validatedData.type,
-      companyId,
-    );
-    const material = await service.createMaterial(companyId, {
-      ...validatedData,
-      code,
-    });
-    return sendResponse(res, 201, "Material created successfully", material);
+    const material = await service.createMaterial(companyId, validatedData);
+    return sendResponse(res, 201, "Material created successfully", service.materialResponse(material));
   } catch (error) {
+    if (service.isDuplicateMaterial(error)) return duplicateMaterial(res);
     if (error instanceof z.ZodError) {
       return sendResponse(res, 400, error.issues[0]?.message);
     }
@@ -85,7 +85,7 @@ export const getMaterialById = async (req: Request, res: Response) => {
       authenticatedCompanyId(res),
     );
     if (!material) return sendResponse(res, 404, "Material not found");
-    return sendResponse(res, 200, "Material fetched successfully", material);
+    return sendResponse(res, 200, "Material fetched successfully", service.materialResponse(material));
   } catch (error) {
     console.error("Error fetching material:", error);
     return sendResponse(res, 500, "Internal server error");
@@ -104,8 +104,9 @@ export const updateMaterial = async (req: Request, res: Response) => {
       validatedData,
     );
     if (!material) return sendResponse(res, 404, "Material not found");
-    return sendResponse(res, 200, "Material updated successfully", material);
+    return sendResponse(res, 200, "Material updated successfully", service.materialResponse(material));
   } catch (error) {
+    if (service.isDuplicateMaterial(error)) return duplicateMaterial(res);
     if (error instanceof z.ZodError) {
       return sendResponse(
         res,

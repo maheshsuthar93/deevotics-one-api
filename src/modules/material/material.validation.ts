@@ -1,11 +1,15 @@
 import { z } from "zod";
 import {
   MaterialType,
+  MaterialBrand,
+  MaterialColor,
+  MaterialFinish,
   MaterialUnit,
   GrainDirection,
 } from "../../generated/browser.js";
 
-const description = z.string().trim().max(500).nullish();
+const description = z.string().trim().max(500)
+  .transform(value => value.replace(/\s+/g, " ") || null).nullish();
 const dimension = z.number().positive().nullish();
 export const createMaterialSchema = z
   .object({
@@ -13,9 +17,9 @@ export const createMaterialSchema = z
     type: z.enum(MaterialType),
     unit: z.enum(MaterialUnit),
     thickness: dimension,
-    brand: description,
-    color: description,
-    finish: description,
+    brand: z.enum(MaterialBrand, "Select a valid brand").nullish(),
+    color: z.enum(MaterialColor, "Select a valid color").nullish(),
+    finish: z.enum(MaterialFinish, "Select a valid finish").nullish(),
     designCode: description,
     specification: description,
     defaultWidth: dimension,
@@ -28,3 +32,5 @@ export const createMaterialSchema = z
     path: ["thickness"],
   });
 export const updateMaterialSchema = createMaterialSchema;
+
+export type MaterialInput = z.infer<typeof createMaterialSchema>;
