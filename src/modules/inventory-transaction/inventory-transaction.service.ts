@@ -228,6 +228,7 @@ function balanceKey(
 type Movement = Omit<CreateInventoryTransactionInput, "quantityChange"> & {
   quantityChange: Prisma.Decimal | number | string;
   requestKey?: string;
+  offcutBatch?: Sheet[];
 };
 export async function moveStock(
   tx: Tx,
@@ -261,6 +262,13 @@ export async function moveStock(
       sheet.warehouseId !== warehouseId)
   )
     throw new StockError("Invalid physical sheet");
+  const batch = input.offcutBatch;
+  if (batch && (
+    !sheet || type !== "OFFCUT_IN" || batch.length !== input.quantityChange ||
+    batch.some(row => row.type !== "OFFCUT" || row.companyId !== companyId ||
+      row.materialId !== materialId || row.warehouseId !== warehouseId ||
+      row.width !== sheet.width || row.height !== sheet.height)
+  )) throw new StockError("Invalid offcut receipt");
   if (materialId && (item.unit !== "KG") !== Boolean(sheet))
     throw new StockError("Use physical sheets for sheet and area inventory");
   const where = hardwareId
@@ -275,6 +283,9 @@ export async function moveStock(
   const outgoing = type.endsWith("_OUT") || type === "RELEASE";
   let amount = quantity(input.quantityChange, item.unit);
   if (sheet) {
+    // SHEET measures full sheets. Keep the offcut event linked to the
+    // physical piece without booking a full sheet in either direction.
+    if (item.unit === "SHEET" && sheet.type === "OFFCUT") amount = new D(0);
     if (item.unit !== "SHEET")
       amount = amount
         .times(
@@ -349,19 +360,39 @@ export async function moveStock(
     }))
   )
     throw new StockError("Movement already recorded");
+  const movement = {
+    hardwareId,
+    materialId,
+    warehouseId,
+    transactionType: type,
+    referenceType,
+    referenceId,
+    notes: input.notes,
+    requestKey: input.requestKey,
+  };
+  // One balance recomputation per receipt. Split the rounded area across
+  // linked pieces without losing precision in the batch total. The first
+  // movement holds the unique retry key for the entire atomic receipt.
+  if (batch) {
+    const cumulative = (n: number) =>
+      amount.times(n).div(batch.length).toDecimalPlaces(3);
+    const transactions = await tx.inventoryTransaction.createManyAndReturn({
+      data: batch.map((row, i) => ({
+        ...movement,
+        sheetId: row.id,
+        quantityChange: cumulative(i + 1).minus(cumulative(i)),
+        requestKey: i === 0 ? input.requestKey : null,
+        notes: `Manual offcut · ${row.sheetCode} · ${row.width} × ${row.height} mm`,
+      })),
+    });
+    return { transaction: transactions[0], balance: stockView(balance) };
+  }
   const transaction = await tx.inventoryTransaction.create({
     data: {
-      hardwareId,
-      materialId,
-      warehouseId,
-      sheetId:
-        sheet && new D(input.quantityChange).eq(1) ? sheet.id : undefined,
+      ...movement,
+      sheetId: sheet && new D(input.quantityChange).eq(1) ? sheet.id : undefined,
       quantityChange: outgoing ? amount.neg() : amount,
-      transactionType: type,
-      referenceType,
-      referenceId,
-      notes: input.notes,
-      requestKey: input.requestKey,
+      notes: input.notes ?? (sheet?.type === "OFFCUT" ? `Offcut · ${sheet.sheetCode}` : undefined),
     },
   });
   return { transaction, balance: stockView(balance) };

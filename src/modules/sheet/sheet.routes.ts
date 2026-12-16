@@ -14,6 +14,8 @@ router.get("/:id", controller.getSheetById);
  */
 router.post("/full", controller.createFullSheet);
 
+router.post("/manual-offcuts", controller.registerOffcuts);
+
 router.post("/offcut", controller.createOffcutSheet);
 
 /**

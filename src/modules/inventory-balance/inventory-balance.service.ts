@@ -2,6 +2,10 @@ import { stockView } from "../inventory-transaction/inventory-transaction.servic
 import { Prisma, type InventoryBalance } from "../../generated/client.js";
 import { prisma } from "../../config/prisma.js";
 
+const offcutSummary = Prisma.sql`count(*) FILTER(WHERE type='OFFCUT' AND status='AVAILABLE')::int reusable,
+       count(*) FILTER(WHERE type='OFFCUT' AND status IN ('RESERVED','IN_PRODUCTION'))::int held,
+       coalesce(sum(width::numeric*height::numeric) FILTER(WHERE type='OFFCUT' AND status='AVAILABLE'),0)/1000000 area`;
+
 export const getInventoryAnalytics = async (companyId: string) => {
   const where = { warehouse: { companyId } };
   const rows = await prisma.inventoryBalance.findMany({
@@ -11,6 +15,10 @@ export const getInventoryAnalytics = async (companyId: string) => {
       material: { select: { unit: true } },
     },
   });
+  const [offcuts] = await prisma.$queryRaw<
+    { reusable: number; held: number; area: Prisma.Decimal }[]
+  >`SELECT ${offcutSummary} FROM "Sheet" WHERE "companyId"=${companyId}
+     AND type='OFFCUT' AND status IN ('AVAILABLE','RESERVED','IN_PRODUCTION')`;
   const byUnit: Record<
     string,
     {
@@ -37,6 +45,9 @@ export const getInventoryAnalytics = async (companyId: string) => {
     materialCount,
     hardwareCount: rows.length - materialCount,
     byUnit,
+    offcutCount: offcuts.reusable,
+    reservedOffcutCount: offcuts.held,
+    offcutAreaSqm: offcuts.area,
     ...(byUnit.SHEET ?? { onHand: 0, reserved: 0, available: 0 }),
   };
 };
@@ -145,17 +156,17 @@ async function withSheets<T extends InventoryBalance>(balances: T[]) {
     {
       fullSheetCount: number;
       offcutCount: number;
+      reservedOffcutCount: number;
       offcutAreaSqm: Prisma.Decimal;
     }
   >();
   if (pairs.length) {
     const rows = await prisma.$queryRaw<
-      { key: string; full: number; reusable: number; area: Prisma.Decimal }[]
+      { key: string; full: number; reusable: number; held: number; area: Prisma.Decimal }[]
     >`
       SELECT "materialId"||':'||"warehouseId" key,
        count(*) FILTER(WHERE type='FULL')::int full,
-       count(*) FILTER(WHERE type='OFFCUT' AND status='AVAILABLE')::int reusable,
-       coalesce(sum(width::numeric*height::numeric) FILTER(WHERE type='OFFCUT' AND status='AVAILABLE'),0)/1000000 area
+       ${offcutSummary}
       FROM "Sheet" WHERE status IN ('AVAILABLE','RESERVED','IN_PRODUCTION') AND ("materialId","warehouseId") IN
         (${Prisma.join(pairs.map((p) => Prisma.sql`(${p.materialId},${p.warehouseId})`))})
       GROUP BY "materialId","warehouseId"`;
@@ -163,6 +174,7 @@ async function withSheets<T extends InventoryBalance>(balances: T[]) {
       groups.set(r.key, {
         fullSheetCount: r.full,
         offcutCount: r.reusable,
+        reservedOffcutCount: r.held,
         offcutAreaSqm: r.area,
       });
   }
@@ -172,6 +184,7 @@ async function withSheets<T extends InventoryBalance>(balances: T[]) {
     ...(groups.get(b.materialId + ":" + b.warehouseId) ?? {
       fullSheetCount: 0,
       offcutCount: 0,
+      reservedOffcutCount: 0,
       offcutAreaSqm: 0,
     }),
   }));

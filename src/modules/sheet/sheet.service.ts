@@ -182,6 +182,20 @@ export const createFullSheets = async (
   data: CreateFullSheetInput,
   companyId: string,
 ) => {
+  return receiveSheets(data, companyId, SheetType.FULL);
+};
+
+export const registerOffcuts = (
+  data: Omit<CreateFullSheetInput, "grainDirection" | "notes"> & { referenceId: string },
+  companyId: string,
+) => receiveSheets(data, companyId, SheetType.OFFCUT);
+
+async function receiveSheets(
+  data: CreateFullSheetInput,
+  companyId: string,
+  type: SheetType,
+) {
+  const manual = type === SheetType.OFFCUT;
   const quantity = data.quantity ?? 1;
 
   if (!(data.width > 0 && data.height > 0))
@@ -232,7 +246,8 @@ export const createFullSheets = async (
           width: data.width,
           height: data.height,
           grainDirection: data.grainDirection ?? material.grainDirection,
-          type: SheetType.FULL,
+          type,
+          parentId: null,
           status: SheetStatus.AVAILABLE,
         })),
       });
@@ -248,11 +263,12 @@ export const createFullSheets = async (
           warehouseId: data.warehouseId,
           materialId: data.materialId,
           quantityChange: quantity,
-          transactionType: "PURCHASE_IN",
-          referenceType: "PURCHASE_ORDER",
+          offcutBatch: manual ? rows : undefined,
+          transactionType: manual ? "OFFCUT_IN" : "PURCHASE_IN",
+          referenceType: manual ? "STOCK_COUNT" : "PURCHASE_ORDER",
           referenceId,
           notes: data.notes,
-          requestKey: JSON.stringify([companyId, "receipt", referenceId]),
+          requestKey: JSON.stringify([companyId, manual ? "manual-offcuts" : "receipt", referenceId]),
         },
         createdSheets[0],
       );
@@ -260,7 +276,7 @@ export const createFullSheets = async (
     },
     { timeout: 30000 },
   );
-};
+}
 export { StockError };
 type Tx = Prisma.TransactionClient;
 export async function classifyArea(

@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import * as service from "./sheet.service.js";
 import {
   createFullSheetSchema,
+  registerOffcutsSchema,
   createOffcutSheetSchema,
   sheetActionSchema,
   transferSheetSchema,
@@ -132,6 +133,16 @@ export const createFullSheet = async (req: Request, res: Response) => {
     );
 
     return sendResponse(res, 201, "Full sheet(s) created successfully", result);
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+export const registerOffcuts = async (req: Request, res: Response) => {
+  try {
+    const data = registerOffcutsSchema.parse(req.body);
+    const result = await service.registerOffcuts(data, authenticatedCompanyId(res));
+    return sendResponse(res, 201, "Offcuts registered successfully", result);
   } catch (error) {
     return handleError(res, error);
   }

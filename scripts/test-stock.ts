@@ -7,7 +7,7 @@ import * as sheets from "../src/modules/sheet/sheet.service.js";
 import * as layouts from "../src/modules/optimization-layout/optimization-layout.service.js";
 import * as packages from "../src/modules/package/package.service.js";
 import { createInventoryTransaction as move } from "../src/modules/inventory-transaction/inventory-transaction.service.js";
-import { getInventoryBalances } from "../src/modules/inventory-balance/inventory-balance.service.js";
+import { getInventoryAnalytics, getInventoryBalances } from "../src/modules/inventory-balance/inventory-balance.service.js";
 import {
   createHardware,
   updateHardware,
@@ -151,6 +151,94 @@ async function run() {
     await db.sheet.count({ where: { materialId, status: "RESERVED" } }),
     0,
   );
+  // Manual pieces must be individually traceable without changing full stock.
+  const manual = {
+    materialId, warehouseId, width: 500, height: 400, quantity: 2,
+    referenceId: randomUUID(),
+  };
+  const before = await getInventoryAnalytics(companyId);
+  const { sheets: pieces } = await sheets.registerOffcuts(manual, companyId);
+  await assert.rejects(sheets.registerOffcuts(manual, companyId), /already recorded/);
+  await assert.rejects(sheets.registerOffcuts(manual, randomUUID()));
+  const listed = await sheets.getSheets(companyId, 1, 10, undefined, warehouseId, "OFFCUT");
+  assert.equal(listed.data.length, 2);
+  assert.ok(listed.data.every(s => s.parentId === null && s.status === "AVAILABLE"));
+  const events = await db.inventoryTransaction.findMany({
+    where: { referenceId: manual.referenceId },
+  });
+  assert.equal(events.length, 2);
+  assert.deepEqual(new Set(events.map(e => e.sheetId)), new Set(pieces.map(s => s.id)));
+  assert.ok(events.every(e => e.transactionType === "OFFCUT_IN" && e.quantityChange.isZero()));
+  const checkStock = async (availablePieces: number, held = 0) => {
+    const summary = await getInventoryAnalytics(companyId);
+    assert.equal(summary.offcutCount, availablePieces);
+    assert.equal(summary.reservedOffcutCount, held);
+    assert.equal(Number(summary.offcutAreaSqm), availablePieces * 0.2);
+    assert.equal(String(summary.onHand), String(before.onHand));
+    assert.equal(String(summary.reserved), String(before.reserved));
+    const lines = (await getInventoryBalances(1, 100, companyId)).data;
+    const source = lines.find(b => b.warehouseId === warehouseId)!;
+    assert.equal(source.offcutCount, availablePieces);
+    assert.equal(source.reservedOffcutCount, held);
+    assert.equal(source.fullSheetCount, 2);
+    assert.equal(Number(source.available), 2);
+    assert.equal(lines.find(b => b.warehouseId === destinationWarehouseId)!.offcutCount, 0);
+  };
+  await checkStock(2);
+  const originalGroup = materialGroupId;
+  const manualOptimization = await db.optimization.create({
+    data: { orderId, companyId, optimizationNo: "manual" },
+  });
+  materialGroupId = (await db.optimizationMaterialGroup.create({
+    data: { materialId, optimizationId: manualOptimization.id },
+  })).id;
+  // An otherwise matching offcut in another factory cannot cover a shortage.
+  const otherFactory = await db.factory.create({
+    data: { companyId, name: "Remote stock" },
+  });
+  const remote = await db.warehouse.create({
+    data: { companyId, factoryId: otherFactory.id, name: "Remote" },
+  });
+  const remoteInput = {
+    ...manual,
+    warehouseId: remote.id,
+    quantity: 1,
+    referenceId: randomUUID(),
+  };
+  const remoteReceipt = await sheets.registerOffcuts(remoteInput, companyId);
+  assert.equal(Number(remoteReceipt.inventory.onHand), 0);
+  const shortage = await layout(manual.width, manual.height, 3);
+  await assert.rejects(layouts.selectOptimizationLayout(shortage.id), /no longer available/);
+  await sheets.scrapSheet(remoteReceipt.sheets[0].id, companyId);
+  await db.factory.update({ where: { id: otherFactory.id }, data: { isActive: false } });
+  await assert.rejects(sheets.registerOffcuts({
+    ...remoteInput, referenceId: randomUUID(),
+  }, companyId), /inactive/);
+  assert.equal(await db.sheet.count({ where: { warehouseId: remote.id } }), 1);
+  await checkStock(2);
+  const plan = await layout(manual.width, manual.height, 2);
+  await layouts.selectOptimizationLayout(plan.id);
+  await checkStock(0, 2);
+  await assert.rejects(sheets.releaseSheet(pieces[0].id, companyId));
+  await layouts.cancelOptimizationLayout(plan.id);
+  await checkStock(2);
+  const cut = await layout(manual.width, manual.height, 2);
+  await layouts.selectOptimizationLayout(cut.id);
+  await layouts.startOptimizationProduction(cut.id);
+  await checkStock(0, 2);
+  await layouts.completeOptimizationProduction(cut.id);
+  await checkStock(0);
+  for (const piece of pieces) {
+    const used = await db.sheet.findUniqueOrThrow({ where: { id: piece.id } });
+    assert.equal(used.status, "USED");
+    const history = await db.inventoryTransaction.findMany({
+      where: { sheetId: piece.id }, orderBy: { createdAt: "asc" },
+    });
+    assert.deepEqual(history.map(e => e.transactionType),
+      ["OFFCUT_IN", "RESERVE", "RELEASE", "RESERVE", "PRODUCTION_OUT"]);
+    assert.ok(history.every(e => e.quantityChange.isZero()));
+  }
+  materialGroupId = originalGroup;
   const tooMany = await layout(1200, 2400, 3);
   await assert.rejects(layouts.selectOptimizationLayout(tooMany.id));
   assert.equal(
@@ -305,6 +393,22 @@ async function run() {
   assert.equal(received.inventory.onHand.toString(), "7.5");
   await sheets.scrapSheet(received.sheets[0].id, companyId);
   await assert.rejects(sheets.reserveSheet(received.sheets[0].id, companyId));
+  const areaInput = { ...manual, materialId: sqm.id, referenceId: randomUUID() };
+  const areaReceipt = await sheets.registerOffcuts(areaInput, companyId);
+  assert.equal(Number(areaReceipt.inventory.onHand), 5.4);
+  const areaPiece = areaReceipt.sheets[0].id;
+  const areaBalance = () => db.inventoryBalance.findFirstOrThrow({
+    where: { warehouseId, materialId: sqm.id },
+  });
+  await sheets.reserveSheet(areaPiece, companyId);
+  assert.equal(Number((await areaBalance()).reserved), 0.2);
+  await sheets.releaseSheet(areaPiece, companyId);
+  assert.equal(Number((await areaBalance()).reserved), 0);
+  await sheets.reserveSheet(areaPiece, companyId);
+  await sheets.startProduction(areaPiece, companyId);
+  await sheets.consumeSheet(areaPiece, companyId);
+  assert.equal(Number((await areaBalance()).onHand), 5.2);
+  assert.equal(Number((await areaBalance()).reserved), 0);
   const competing = await Promise.allSettled(
     [1, 2].map(() =>
       move(

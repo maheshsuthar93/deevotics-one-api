@@ -21,6 +21,11 @@ export const createFullSheetSchema = z.object({
   referenceId: z.string().uuid("Invalid reference ID").optional(),
 });
 
+export const registerOffcutsSchema = createFullSheetSchema
+  .pick({ materialId: true, warehouseId: true, width: true, height: true, quantity: true })
+  .extend({ referenceId: z.string().uuid("Invalid reference ID") })
+  .strict();
+
 export const createOffcutSheetSchema = z.object({
   remainingAreaId: z.string().uuid(),
   parentId: z
