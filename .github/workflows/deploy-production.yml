@@ -20,8 +20,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
-    env:
-      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+  env:
+    NODE_ENV: test
+    DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+    JWT_SECRET: ci-test-jwt-secret-not-for-production-123456789
+    PLATFORM_JWT_SECRET: ci-test-platform-secret-not-for-production-123456789
 
     steps:
       - name: Checkout repository
