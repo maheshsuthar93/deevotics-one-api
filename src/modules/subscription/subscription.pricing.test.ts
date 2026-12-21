@@ -74,3 +74,34 @@ test("calculates inter-state GST as IGST and allows explicit zero-rated supply",
   });
   assert.equal(zeroRated.totalTaxAmount.toString(), "0");
 });
+
+import { planAmount } from "./subscription.pricing.js";
+import { capacity, trialCapacity, effectiveFeatures, catalogFeatures } from "./plan-policy.js";
+
+test("quotation capacity is zero regardless of retained factories and the monthly rate is charged once",()=>{
+ assert.equal(trialCapacity("QUOTATION",5),0);
+ assert.throws(()=>capacity("QUOTATION",1));
+ assert.equal(planAmount("QUOTATION",new Prisma.Decimal(1999),0).toFixed(2),"1999.00");
+});
+test("manufacturing capacity and commercial starting prices",()=>{
+ assert.equal(trialCapacity("PROFESSIONAL",0),2);
+ assert.equal(capacity("ENTERPRISE",1),1);
+ assert.equal(capacity("PROFESSIONAL",3),3);
+ assert.throws(()=>capacity("BASIC",2));
+ assert.throws(()=>capacity("PROFESSIONAL",1));
+ assert.throws(()=>capacity("PROFESSIONAL",4));
+ assert.throws(()=>capacity("ENTERPRISE",0));
+ assert.throws(()=>capacity("BASIC",1,2));
+ assert.equal(planAmount("PROFESSIONAL",new Prisma.Decimal("14999.50"),2).toString(),"29999");
+ assert.equal(planAmount("PROFESSIONAL",new Prisma.Decimal(18000),3).toString(),"54000");
+});
+test("feature dependencies block manufacturing, including incorrectly enabled flags",()=>{
+ const quote=effectiveFeatures(catalogFeatures("BASIC",{}),true);
+ assert.deepEqual(Object.keys(quote).filter(k=>quote[k]),["customers","projects","quotations"]);
+ for(const code of ["BASIC","PROFESSIONAL","ENTERPRISE"]){
+ const flags=catalogFeatures(code,{});
+ assert(Object.values(effectiveFeatures(flags,false)).every(Boolean));
+ assert.equal(effectiveFeatures({...flags,factories:false},false).shipments,false);
+ assert.equal(effectiveFeatures({...flags,customers:false},false).quotations,false);
+ }
+});

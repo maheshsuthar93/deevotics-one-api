@@ -1,3 +1,4 @@
+import {companyPlan} from "./plan-policy.js";
 import { BillingCycle, Prisma, SubscriptionPricingType } from "../../generated/client.js";
 import type { InvoiceSupplyType } from "./subscription.validation.js";
 import { addBillingPeriod, calculateSubscriptionTotal } from "./subscription.utils.js";
@@ -98,4 +99,8 @@ export function calculateInvoiceTax(input: {
 
 export function recurringAmount(unitPrice: Prisma.Decimal, licensedFactoryCount: number) {
   return calculateSubscriptionTotal(unitPrice, licensedFactoryCount);
+}
+
+export function planAmount(code:string,unitPrice:Prisma.Decimal,licensedFactoryCount:number){
+  return code===companyPlan ? unitPrice.toDecimalPlaces(2) : recurringAmount(unitPrice,licensedFactoryCount);
 }

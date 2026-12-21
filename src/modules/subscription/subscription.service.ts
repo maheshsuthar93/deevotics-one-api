@@ -1,3 +1,4 @@
+import { capacity,companyPlan,checkOpenWork,trialCapacity,catalogFeatures,effectiveFeatures } from "./plan-policy.js";
 import { SubscriptionPaymentStatus, SubscriptionInvoiceStatus, BillingCycle, Prisma, SubscriptionActivityType, SubscriptionStatus } from "../../generated/client.js";
 import { prisma } from "../../config/prisma.js";
 import { applyDuePaidInvoiceEntitlements } from "./subscription-entitlement.service.js";
@@ -7,7 +8,6 @@ import {
   calculateSubscriptionTotal,
   gracePeriodEnd,
   renewalDates,
-  subscriptionFeatureEnabled,
   subscriptionAllowsOperationalWrite,
   effectiveSubscriptionStatus,
   effectiveFactoryLimit,
@@ -55,13 +55,12 @@ export const createTrial = async (companyId: string, planId: string, platformAct
   const activeFactoryCount = await tx.factory.count({
     where: { companyId, isActive: true },
   });
-  if (activeFactoryCount > 1) {
-    fail("A one-factory trial cannot cover more than one active factory");
-  }
+  const trialCount=trialCapacity(plan.code,activeFactoryCount);
+  if(plan.code===companyPlan)await checkOpenWork(tx,companyId);
   const now = new Date();
   const unit = priceFor(plan, "MONTHLY");
   const subscription = await tx.companySubscription.create({ data: {
-    companyId, planId, status: "TRIAL", billingCycle: "MONTHLY", licensedFactoryCount: 1,
+    companyId, planId, status: "TRIAL", billingCycle: "MONTHLY", licensedFactoryCount: trialCount,
     planNameSnapshot: plan.name, unitPriceSnapshot: unit, totalAmountSnapshot: new Prisma.Decimal(0),
     currency: plan.currency, featuresSnapshot: plan.features ?? {},
     trialStartAt: now, trialEndAt: days(now, 7),
@@ -590,16 +589,19 @@ export const cancelSubscription = async (subscriptionId: string, platformActorId
     return tx.companySubscription.findUniqueOrThrow({ where: { id: subscriptionId } });
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-export async function checkCompanySubscriptionAccess(companyId: string, action: string, feature?: string) {
-  await applyDuePaidInvoiceEntitlements(new Date(), companyId);
-  const sub = await prisma.companySubscription.findFirst({ where: { companyId, status: { in: currentStatuses } }, orderBy: { createdAt: "desc" } });
-  const valid = !!sub && subscriptionAllowsOperationalWrite(sub.status, sub);
-  if (!valid) throw new Error(`Subscription required: ${action} is unavailable for this company`);
-  if (feature) {
-    const features = sub.featuresSnapshot as Record<string, unknown> | null;
-    if (!subscriptionFeatureEnabled(features, feature)) throw new Error(`Your subscription plan does not include ${feature}`);
-  }
-  return sub;
+export async function companyAccess(companyId:string) {
+  const {conflicts}=await applyDuePaidInvoiceEntitlements(new Date(),companyId);
+  const sub=await prisma.companySubscription.findFirst({where:{companyId,status:{in:currentStatuses}},orderBy:{createdAt:"desc"}});
+  const valid=!!sub && subscriptionAllowsOperationalWrite(sub.status,sub);
+  const features=valid?effectiveFeatures(sub.featuresSnapshot,sub.licensedFactoryCount===0):{};
+  return {valid,features,conflict:conflicts[0]??null};
+}
+
+export async function checkCompanySubscriptionAccess(companyId:string,action:string,feature?:string){
+ const access=await companyAccess(companyId);
+ if(!access.valid)throw Error("A valid subscription is required for "+action);
+ if(feature && !access.features[feature])throw Error("Your subscription plan does not include "+feature);
+ return access;
 }
 
 export async function enforceFactoryLicense(tx: Prisma.TransactionClient | typeof prisma, companyId: string, adding = 1) {
@@ -612,7 +614,7 @@ export async function enforceFactoryLicense(tx: Prisma.TransactionClient | typeo
     where: {
       subscriptionId: sub.id,
       type: "RENEWAL",
-      newFactoryCount: { lt: sub.licensedFactoryCount },
+      newFactoryCount: { gt:0, lt: sub.licensedFactoryCount },
       OR: [
         { status: "PAID", appliedAt: null },
         {
@@ -641,7 +643,7 @@ export const getCompanySummary = async (companyId: string) => {
     include: { plan: true, invoices: { orderBy: { createdAt: "desc" } }, payments: { orderBy: { createdAt: "desc" } } },
   });
   const plans = await prisma.subscriptionPlan.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } });
-  const activeFactoryCount = await prisma.factory.count({ where: { companyId, isActive: true } });
+  const activeFactoryCount = subscription?.licensedFactoryCount ? await prisma.factory.count({ where: { companyId, isActive: true } }) : 0;
   if (!subscription) return { subscription: null, subscriptionHistory, activeFactoryCount, availableFactorySlots: 0, operationalAccessAllowed: false, plans };
   const now = new Date();
   const effectiveStatus = effectiveSubscriptionStatus(subscription.status, subscription, now);
@@ -685,9 +687,9 @@ export const requestCompanyRenewal = async (
   }
   if (input.licensedFactoryCount !== undefined) {
     const activeFactoryCount = await tx.factory.count({ where: { companyId, isActive: true } });
-    if (input.licensedFactoryCount < activeFactoryCount) {
-      fail(`Requested factory quantity cannot be below ${activeFactoryCount} active factories`);
-    }
+    const target=await tx.subscriptionPlan.findUniqueOrThrow({where:{id:input.planId??subscription.planId}});
+    capacity(target.code,input.licensedFactoryCount,activeFactoryCount);
+
   }
   const requestedTerms: Prisma.InputJsonObject = {
     ...(input.planId ? { planId: input.planId } : {}),
@@ -725,12 +727,12 @@ export const requestCompanyFactoryUpgrade = async (
     fail("Factory upgrades can only be requested for an active paid subscription");
   }
   const activeFactoryCount = await tx.factory.count({ where: { companyId, isActive: true } });
+  const plan=await tx.subscriptionPlan.findUniqueOrThrow({where:{id:subscription.planId}});
+  capacity(plan.code,input.newFactoryCount,activeFactoryCount);
   if (input.newFactoryCount <= subscription.licensedFactoryCount) {
     fail("Requested factory quantity must exceed the current licensed quantity");
   }
-  if (input.newFactoryCount < activeFactoryCount) {
-    fail(`Requested factory quantity cannot be below ${activeFactoryCount} active factories`);
-  }
+
   return tx.subscriptionActivityLog.create({
     data: {
       subscriptionId: subscription.id,
@@ -872,7 +874,7 @@ export const createPlan = (input: {
 }) => prisma.subscriptionPlan.create({
   data: {
     ...input,
-    features: { ...input.features, quotations: true } as Prisma.InputJsonValue,
+    features: catalogFeatures(input.code,input.features),
     monthlyPricePerFactory: new Prisma.Decimal(input.monthlyPricePerFactory),
     yearlyPricePerFactory: new Prisma.Decimal(input.yearlyPricePerFactory),
   },
@@ -888,15 +890,17 @@ export const updatePlan = (id: string, input: {
   features?: Record<string, boolean>;
   isActive?: boolean;
   sortOrder?: number;
-}) => prisma.subscriptionPlan.update({
+}) => prisma.subscriptionPlan.findUniqueOrThrow({where:{id}}).then(plan=>{
+  if(input.code!==undefined&&input.code!==plan.code)fail("Plan codes cannot be changed");
+  return prisma.subscriptionPlan.update({
   where: { id },
   data: {
     ...input,
-    ...(input.features !== undefined ? { features: { ...input.features, quotations: true } as Prisma.InputJsonValue } : {}),
+    ...(input.features !== undefined ? { features: catalogFeatures(plan.code,input.features) } : {}),
     ...(input.monthlyPricePerFactory !== undefined ? { monthlyPricePerFactory: new Prisma.Decimal(input.monthlyPricePerFactory) } : {}),
     ...(input.yearlyPricePerFactory !== undefined ? { yearlyPricePerFactory: new Prisma.Decimal(input.yearlyPricePerFactory) } : {}),
   },
-});
+});});
 
 export const setPlanStatus = (id: string, isActive: boolean) =>
   prisma.subscriptionPlan.update({ where: { id }, data: { isActive } });

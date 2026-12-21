@@ -49,6 +49,7 @@ export const getProjects = async (
   limit: number,
   companyId: string,
   customerId?: string,
+  includeOrders = true,
 ) => {
   const skip = (page - 1) * limit;
 
@@ -79,7 +80,7 @@ export const getProjects = async (
 
         _count: {
           select: {
-            orders: true,
+            orders: includeOrders ? true : { where: { id: { in: [] } } },
           },
         },
       },
@@ -242,7 +243,7 @@ export const createProject = async (
   });
 };
 
-export const getProjectById = async (id: string, companyId: string) => {
+export const getProjectById = async (id: string, companyId: string, includeOrders = true) => {
   return prisma.project.findFirst({
     where: {
       id,
@@ -261,7 +262,7 @@ export const getProjectById = async (id: string, companyId: string) => {
 
       _count: {
         select: {
-          orders: true,
+          orders: includeOrders ? true : { where: { id: { in: [] } } },
         },
       },
     },

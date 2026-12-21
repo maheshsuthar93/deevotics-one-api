@@ -10,6 +10,16 @@ export function endpoint(action: string): RequestHandler {
     try {
       const key =
         req.params.id === undefined ? undefined : id.parse(req.params.id);
+      const orders = !!res.locals.companyAccess.features.orders;
+      if (action === "summary") {
+        sendResponse(
+          res,
+          200,
+          "Quotation dashboard",
+          await service.summary(companyId),
+        );
+        return;
+      }
       if (action === "list") {
         const { rows, pagination } = await service.list(companyId, req.query);
         sendResponse(res, 200, "Quotations", rows, pagination);
@@ -26,21 +36,18 @@ export function endpoint(action: string): RequestHandler {
       }
       const data =
         action === "options"
-          ? await service.options(companyId)
+          ? await service.options(companyId, orders)
           : action === "detail"
             ? await service.detail(companyId, key!)
             : await service.change(companyId, user, action, req.body, key);
-      if ("subtotal" in data)
-        Object.assign(data, {
-          itemDiscounts: data.subtotal
-            .minus(data.discountAmount)
-            .minus(data.taxableAmount),
-        });
+      if (!orders && "order" in data) data.order = null;
       sendResponse(
         res,
         ["create", "duplicate"].includes(action) ? 201 : 200,
         "Quotation",
-        data,
+        "subtotal" in data && !("itemDiscounts" in data)
+          ? service.withItemDiscounts(data)
+          : data,
       );
     } catch (error) {
       if (

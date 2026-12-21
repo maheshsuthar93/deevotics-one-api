@@ -1,3 +1,4 @@
+import { checkOpenWork } from "./plan-policy.js";
 import { PaymentProvider, Prisma } from "../../generated/client.js";
 import { prisma } from "../../config/prisma.js";
 import { applyPaidInvoiceEntitlement } from "./subscription-entitlement.service.js";
@@ -48,7 +49,8 @@ export class PaymentSettlementService {
       if (!payment.invoice.totalAmount.equals(result.amount) || payment.invoice.currency !== result.currency) {
         throw new Error("Verified payment does not match the invoice total");
       }
-      if (payment.invoice.type === "RENEWAL" && payment.invoice.newFactoryCount < payment.subscription.licensedFactoryCount) {
+      if(payment.invoice.newFactoryCount===0)await checkOpenWork(tx,payment.subscription.companyId);
+      else if (payment.invoice.type === "RENEWAL" && payment.invoice.newFactoryCount < payment.subscription.licensedFactoryCount) {
         const activeFactoryCount = await tx.factory.count({
           where: { companyId: payment.subscription.companyId, isActive: true },
         });

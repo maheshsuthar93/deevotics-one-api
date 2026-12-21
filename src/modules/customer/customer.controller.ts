@@ -43,7 +43,7 @@ export const getCustomers = async (req: Request, res: Response) => {
       throw new Error("Company ID is required for the logged-in user");
     }
 
-    const result = await service.getCustomers(page, limit, companyId);
+    const result = await service.getCustomers(page, limit, companyId,res.locals.companyAccess.features.orders);
 
     return sendResponse(
       res,
@@ -96,7 +96,7 @@ export const getCustomerById = async (req: Request, res: Response) => {
 
     const companyId = getAuthenticatedCompanyId(res);
 
-    const customer = await service.getCustomerById(id, companyId);
+    const customer = await service.getCustomerById(id, companyId,res.locals.companyAccess.features.orders);
 
     if (!customer) {
       return sendResponse(res, 404, "Customer not found");

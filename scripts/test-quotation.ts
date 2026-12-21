@@ -68,14 +68,14 @@ try {
   ] as const) {
     let status = 0;
     const response = {
-      locals: { authUser: { companyId, role } },
+      locals: {companyAccess:{valid:true,features:{quotations:true}}, authUser: { companyId, role } },
       status(n: number) {
         status = n;
         return this;
       },
       json() {},
     };
-    guard(
+    await guard(
       { method, originalUrl: "/api/quotations" } as Parameters<typeof guard>[0],
       response as unknown as Parameters<typeof guard>[1],
       () => {
@@ -127,7 +127,7 @@ try {
     projectId,
     items: Array(50).fill(line),
   });
-  const bytes = await pdf(many);
+  const bytes = await pdf(await detail(companyId, many.id));
   assert((bytes.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length > 1);
   await call("send", many.id);
   await db.quotation.update({

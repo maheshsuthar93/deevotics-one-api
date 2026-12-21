@@ -30,7 +30,7 @@ async function expire(companyId: string) {
     data: { status: "EXPIRED", expiredAt: new Date() },
   });
 }
-export async function options(companyId: string) {
+export async function options(companyId: string, orders: boolean) {
   const [customers, projects, factories] = await Promise.all([
     prisma.customer.findMany({
       where: { companyId },
@@ -40,10 +40,12 @@ export async function options(companyId: string) {
       where: { companyId },
       select: { name: true, id: true, customerId: true },
     }),
-    prisma.factory.findMany({
-      where: { companyId, isActive: true },
-      select: { name: true, id: true },
-    }),
+    !orders
+      ? []
+      : prisma.factory.findMany({
+          where: { companyId, isActive: true },
+          select: { name: true, id: true },
+        }),
   ]);
   return { customers, projects, factories };
 }
@@ -84,12 +86,29 @@ export async function list(companyId: string, query: unknown) {
     pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
   };
 }
+// Use the same stored totals for both the quotation detail response and its document.
+export function withItemDiscounts<
+  T extends Pick<
+    Prisma.QuotationGetPayload<{}>,
+    "subtotal" | "discountAmount" | "taxableAmount"
+  >,
+>(data: T) {
+  return {
+    ...data,
+    itemDiscounts: data.subtotal
+      .minus(data.discountAmount)
+      .minus(data.taxableAmount),
+  };
+}
+
 export async function detail(companyId: string, id: string) {
   await expire(companyId);
-  return prisma.quotation.findFirstOrThrow({
-    where: { companyId, id },
-    include,
-  });
+  return withItemDiscounts(
+    await prisma.quotation.findFirstOrThrow({
+      where: { companyId, id },
+      include,
+    }),
+  );
 }
 const transitions = {
   send: [["DRAFT"], "SENT", "sentAt"],
@@ -236,4 +255,50 @@ export async function change(
     },
     { timeout: 15000 },
   );
+}
+
+export async function summary(companyId: string) {
+  await expire(companyId);
+  const where = { companyId };
+  const groups = await prisma.quotation.groupBy({
+    by: ["status"],
+    where,
+    _count: true,
+    _sum: { totalAmount: true },
+  });
+  const [recent, customers, projects] = await prisma.$transaction([
+    prisma.quotation.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: {
+        quotationNo: true,
+        totalAmount: true,
+        customer: { select: { name: true } },
+        status: true,
+      },
+    }),
+    prisma.customer.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { name: true },
+    }),
+    prisma.project.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { name: true },
+    }),
+  ]);
+  return {
+    counts: Object.fromEntries(groups.map((g) => [g.status, g._count])),
+    total: groups.reduce((v, g) => v + g._count, 0),
+    value: groups
+      .reduce((v, g) => v.plus(g._sum.totalAmount ?? 0), new Prisma.Decimal(0))
+      .toFixed(2),
+    recent,
+    customers,
+    projects,
+  };
 }

@@ -1,3 +1,5 @@
+import {planAmount} from "./subscription.pricing.js";
+import { companyPlan,checkOpenWork,catalogFeatures,DowngradeConflict } from "./plan-policy.js";
 import { Prisma, SubscriptionInvoiceType } from "../../generated/client.js";
 import { prisma } from "../../config/prisma.js";
 import { runSerializable } from "./serializable-transaction.js";
@@ -9,7 +11,7 @@ export async function applyPaidInvoiceEntitlement(
 ) {
   const invoice = await tx.subscriptionInvoice.findUnique({
     where: { id: invoiceId },
-    include: { subscription: true },
+    include: { subscription: true, plan:true },
   });
   if (!invoice) throw new Error("Invoice not found");
   if (invoice.status !== "PAID") throw new Error("Only a paid invoice can apply entitlements");
@@ -26,7 +28,10 @@ export async function applyPaidInvoiceEntitlement(
   const activeFactoryCount = await tx.factory.count({
     where: { companyId: subscription.companyId, isActive: true },
   });
-  if (activeFactoryCount > invoice.newFactoryCount) {
+  if(invoice.newFactoryCount===0){
+    if(invoice.plan.code!==companyPlan)throw Error("Invalid company billing plan");
+    await checkOpenWork(tx,subscription.companyId);
+  } else if (activeFactoryCount > invoice.newFactoryCount) {
     throw new Error(`Invoice factory quantity is below the ${activeFactoryCount} active factories`);
   }
   const newSubscriptionData: Prisma.CompanySubscriptionUpdateInput = {
@@ -36,10 +41,10 @@ export async function applyPaidInvoiceEntitlement(
     licensedFactoryCount: invoice.newFactoryCount,
     planNameSnapshot: invoice.planNameSnapshot,
     unitPriceSnapshot: invoice.unitPrice,
-    totalAmountSnapshot: invoice.unitPrice.mul(invoice.newFactoryCount).toDecimalPlaces(2),
+    totalAmountSnapshot: planAmount(invoice.plan.code,invoice.unitPrice,invoice.newFactoryCount),
     customMonthlyPrice: invoice.customMonthlyPrice,
     customYearlyPrice: invoice.customYearlyPrice,
-    featuresSnapshot: invoice.featuresSnapshot ?? Prisma.JsonNull,
+    featuresSnapshot: catalogFeatures(invoice.plan?.code??"",invoice.featuresSnapshot),
     currency: invoice.currency,
     status: "ACTIVE",
     gracePeriodEndAt: null,
@@ -141,11 +146,16 @@ export async function applyDuePaidInvoiceEntitlements(now = new Date(), companyI
     take: 100,
   });
   let applied = 0;
+  const conflicts:string[]=[];
   for (const invoice of due) {
-    await runSerializable(async (tx) => {
+    try { await runSerializable(async (tx) => {
       const subscription = await applyPaidInvoiceEntitlement(tx, invoice.id, now);
       if (subscription) applied += 1;
-    });
+    }); } catch(error){
+      if(!(error instanceof DowngradeConflict))throw error;
+      // Preserve current access for completing work. The paid change remains pending.
+      conflicts.push(error.message);
+    }
   }
-  return { considered: due.length, applied };
+  return { considered: due.length, applied, conflicts };
 }

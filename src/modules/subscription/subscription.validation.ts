@@ -113,7 +113,7 @@ const invoiceCommercialFields = z.object({
   planId: id,
   billingCycle: z.enum(BillingCycle),
   pricingType: z.enum(SubscriptionPricingType).default("STANDARD"),
-  licensedFactoryCount: z.int().positive(),
+  licensedFactoryCount: z.int().nonnegative(),
   customMonthlyPrice: money.optional(),
   customYearlyPrice: money.optional(),
   discountAmount: money.default("0"),
@@ -195,7 +195,7 @@ export const manualPaymentAttemptSchema = z.object({
 export const companyRenewalRequestSchema = z.object({
   planId: id.optional(),
   billingCycle: z.enum(BillingCycle).optional(),
-  licensedFactoryCount: z.int().positive().optional(),
+  licensedFactoryCount: z.int().nonnegative().optional(),
   notes: z.string().trim().max(1000).optional(),
 }).strict();
 

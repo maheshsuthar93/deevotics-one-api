@@ -1,8 +1,9 @@
+import { capacity,companyPlan,checkOpenWork } from "./plan-policy.js";
 import { BillingCycle, Prisma, SubscriptionInvoiceType, SubscriptionPricingType } from "../../generated/client.js";
 import { randomUUID } from "node:crypto";
 import { prisma } from "../../config/prisma.js";
 import { runSerializable } from "./serializable-transaction.js";
-import { calculateFactoryUpgradeProration, calculateInvoiceTax, recurringAmount, resolveUnitPrice } from "./subscription.pricing.js";
+import { calculateFactoryUpgradeProration, calculateInvoiceTax, planAmount, resolveUnitPrice } from "./subscription.pricing.js";
 import { addBillingPeriod } from "./subscription.utils.js";
 import type { InvoiceSupplyType, TaxRegistrationStatus } from "./subscription.validation.js";
 
@@ -212,9 +213,11 @@ export async function createActivationInvoice(companyId: string, input: InvoiceI
     if (current && current.status !== "TRIAL") throw new Error("A current paid subscription exists; create a renewal invoice");
     await assertNoConflictingInvoice(tx, companyId);
     const activeFactories = await tx.factory.count({ where: { companyId, isActive: true } });
-    if (input.licensedFactoryCount < Math.max(1, activeFactories)) throw new Error(`Licensed factory count cannot be less than ${Math.max(1, activeFactories)} active factories`);
+    capacity(plan.code,input.licensedFactoryCount,activeFactories);
+    if(plan.code===companyPlan)await checkOpenWork(tx,companyId);
+    if(plan.code==="ENTERPRISE"&&input.pricingType!=="CUSTOM")throw Error("Enterprise requires negotiated pricing");
     const unitPrice = resolveUnitPrice({ pricingType: input.pricingType, plan, billingCycle: input.billingCycle, customMonthlyPrice: input.customMonthlyPrice ? decimal(input.customMonthlyPrice) : null, customYearlyPrice: input.customYearlyPrice ? decimal(input.customYearlyPrice) : null });
-    const subtotal = recurringAmount(unitPrice, input.licensedFactoryCount);
+    const subtotal = planAmount(plan.code,unitPrice,input.licensedFactoryCount);
     const now = new Date();
     const periodEnd = addBillingPeriod(now, input.billingCycle);
     const subscription = current ?? await tx.companySubscription.create({
@@ -267,9 +270,11 @@ export async function createRenewalInvoice(subscriptionId: string, input: Invoic
     await assertNoConflictingInvoice(tx, subscription.companyId);
     const plan = await activePlan(tx, input.planId);
     const activeFactories = await tx.factory.count({ where: { companyId: subscription.companyId, isActive: true } });
-    if (input.licensedFactoryCount < activeFactories) throw new Error(`Renewal factory quantity cannot be below ${activeFactories} active factories`);
+    capacity(plan.code,input.licensedFactoryCount,activeFactories);
+    if(plan.code===companyPlan)await checkOpenWork(tx,subscription.companyId);
+    if(plan.code==="ENTERPRISE"&&input.pricingType!=="CUSTOM")throw Error("Enterprise requires negotiated pricing");
     const unitPrice = resolveUnitPrice({ pricingType: input.pricingType, plan, billingCycle: input.billingCycle, customMonthlyPrice: input.customMonthlyPrice ? decimal(input.customMonthlyPrice) : null, customYearlyPrice: input.customYearlyPrice ? decimal(input.customYearlyPrice) : null });
-    const subtotal = recurringAmount(unitPrice, input.licensedFactoryCount);
+    const subtotal = planAmount(plan.code,unitPrice,input.licensedFactoryCount);
     const now = new Date();
     const startsAtNextTerm = !!subscription.endDate && (
       subscription.endDate > now ||
@@ -311,6 +316,7 @@ export async function createFactoryUpgradeInvoice(subscriptionId: string, input:
     const periodStart = subscription.currentPeriodStart ?? subscription.startDate;
     const periodEnd = subscription.currentPeriodEnd ?? subscription.endDate;
     if (!periodStart || !periodEnd || periodEnd <= now) throw new Error("Factory upgrade requires a current paid billing period");
+    capacity(subscription.plan.code,input.newFactoryCount);
     if (input.newFactoryCount <= subscription.licensedFactoryCount) throw new Error("Factory upgrade quantity must exceed the current licensed quantity");
     const activeFactories = await tx.factory.count({ where: { companyId: subscription.companyId, isActive: true } });
     if (input.newFactoryCount < activeFactories) throw new Error("New license quantity cannot be below active factory count");

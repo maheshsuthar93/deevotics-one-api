@@ -3,6 +3,7 @@ import { endpoint } from "./quotation.controller.js";
 import { authorizeModule } from "../../middleware/authorization.js";
 const router = Router();
 router.get("/", endpoint("list"));
+router.get("/summary", endpoint("summary"));
 router.get("/options", endpoint("options"));
 router.post("/preview", endpoint("preview"));
 router.post("/", endpoint("create"));

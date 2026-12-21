@@ -40,6 +40,7 @@ export const getProjects = async (req: Request, res: Response) => {
       limit,
       companyId,
       customerId,
+      res.locals.companyAccess.features.orders,
     );
 
     return sendResponse(
@@ -99,7 +100,7 @@ export const getProjectById = async (req: Request, res: Response) => {
 
     const companyId = getAuthenticatedCompanyId(res);
 
-    const project = await service.getProjectById(id, companyId);
+    const project = await service.getProjectById(id, companyId,res.locals.companyAccess.features.orders);
 
     if (!project) {
       return sendResponse(res, 404, "Project not found");

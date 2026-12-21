@@ -6,9 +6,9 @@ import {
   Prisma,
 } from "../../generated/client.js";
 const D = Prisma.Decimal;
-const decimal = (scale = 2) =>
+const decimal = (scale = 2, field = "Amount") =>
   z
-    .union([z.string(), z.number()])
+    .union([z.string(), z.number()], { error: `${field} is required` })
     .transform(String)
     .pipe(
       z
@@ -56,7 +56,7 @@ export const draft = z
       .array(
         z.object({
           ...discount,
-          name: z.string().trim().min(1).max(200),
+          name: z.string({ error: "Item name is required" }).trim().min(1, "Item name is required").max(200),
           description: note,
           unit: z.nativeEnum(QuotationUnit),
           width: dimension,
@@ -65,8 +65,8 @@ export const draft = z
           length: dimension,
           quantity: positive(),
           measurement: positive(8).nullish(),
-          unitPrice: decimal(),
-          taxRate: decimal().refine((v) => v.lte(100), "Invalid GST rate"),
+          unitPrice: decimal(2, "Unit price"),
+          taxRate: decimal(2, "GST rate").refine((v) => v.lte(100), "Invalid GST rate"),
         }),
       )
       .min(1)

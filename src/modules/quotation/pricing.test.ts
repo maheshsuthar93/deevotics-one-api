@@ -63,3 +63,18 @@ test("invalid amounts and dimensions fail", () => {
   ])
     assert.throws(() => calculate([{ ...line, ...change }]));
 });
+
+test("incomplete preview identifies missing fields without treating an empty price as zero", () => {
+  const result = draft.safeParse({
+    ...base,
+    projectId: null,
+    validUntil: null,
+    items: [{ ...line, name: null, unitPrice: null }],
+  });
+  assert.equal(result.success, false);
+  assert.deepEqual(result.error.issues.map(issue => issue.message), [
+    "Item name is required",
+    "Unit price is required",
+  ]);
+  assert(calculate([{ ...line, unitPrice: "0" }]).totalAmount.isZero());
+});

@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { UserRole } from "../generated/client.js";
 import { sendResponse } from "../utils/apiResponse.js";
-import { checkCompanySubscriptionAccess } from "../modules/subscription/subscription.service.js";
+import { companyAccess } from "../modules/subscription/subscription.service.js";
 
 type Resource =
   | "companies" | "users" | "orders" | "quotations" | "customers" | "projects"
@@ -50,28 +50,16 @@ export function authorizeModule(resource: Resource) {
     if (!grants[role]?.[resource]?.includes(action)) {
       return sendResponse(res, 403, "You do not have permission to perform this action");
     }
-    const operationalResource = [
-      "orders", "quotations",
-      "customers",
-      "projects",
-      "shipments",
-      "warehouses",
-      "factories",
-      "production",
-    ].includes(resource);
-    const requestPath = req.originalUrl.split("?")[0];
-    const operationalInventoryWrite =
-      resource === "inventory" &&
-      /^\/api\/(sheets|inventory-transactions|materials|hardwares)(\/|$)/.test(requestPath);
-    const operational = operationalResource || operationalInventoryWrite;
-    const factoryLicenseReduction = resource === "factories" &&
-      (req.method === "DELETE" || (req.method === "PUT" && req.body?.isActive === false));
-    if (operational && action !== "read" && !factoryLicenseReduction) {
-      checkCompanySubscriptionAccess(authUser.companyId, `${action} ${resource}`, resource)
-        .then(() => next())
-        .catch((error: unknown) => sendResponse(res, 403, error instanceof Error ? error.message : "Subscription access denied"));
-      return;
-    }
-    return next();
+    // Billing and renewal endpoints are mounted separately so an expired company can renew.
+    const verify=async()=>{
+      const access=res.locals.companyAccess ??= await companyAccess(authUser.companyId);
+      if(!access.valid)return sendResponse(res,403,"A valid subscription is required");
+      const core=resource==="users"||resource==="companies";
+      // The existing dashboard API reports manufacturing data.
+      const feature=resource==="dashboard"?"orders":resource;
+      if(!core&&!access.features[feature])return sendResponse(res,403,"Your subscription does not include "+feature);
+      return next();
+    };
+    return verify().catch(()=>sendResponse(res,503,"Unable to verify subscription"));
   };
 }

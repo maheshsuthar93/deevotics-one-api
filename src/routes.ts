@@ -1,3 +1,4 @@
+import {companyAccess} from "./modules/subscription/subscription.service.js";
 import quotationRoutes from "./modules/quotation/quotation.routes.js";
 import { Router } from "express";
 import userRoutes from "./modules/user/user.routes.js";
@@ -39,6 +40,10 @@ router.use("/platform", platformRoutes);
 // a valid bearer token.
 router.use("/auth", authRoutes);
 router.use(authenticate);
+router.get("/company/access",async (_req,res)=>{
+ try{sendResponse(res,200,"Company access",await companyAccess(res.locals.authUser.companyId));}
+ catch{sendResponse(res,503,"Unable to verify subscription");}
+});
 router.use("/company/subscription", (_req, res, next) => {
   if (res.locals.authUser.role !== "ADMIN") return sendResponse(res, 403, "Company Admin access required");
   next();

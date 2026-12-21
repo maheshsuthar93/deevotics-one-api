@@ -1,3 +1,4 @@
+import { checkOpenWork } from "./plan-policy.js";
 import { randomUUID } from "node:crypto";
 import { PaymentProvider, Prisma } from "../../generated/client.js";
 import { prisma } from "../../config/prisma.js";
@@ -38,7 +39,8 @@ export async function createManualPaymentAttempt(input: {
       if (invoice.status !== "PENDING") throw new Error("Invoice is not awaiting payment");
       const now = new Date();
       if (invoice.quoteExpiresAt && invoice.quoteExpiresAt <= now) throw new Error("Invoice quote has expired");
-      if (invoice.type === "RENEWAL" && invoice.newFactoryCount < invoice.subscription.licensedFactoryCount) {
+      if(invoice.newFactoryCount===0)await checkOpenWork(tx,input.companyId);
+      else if (invoice.type === "RENEWAL" && invoice.newFactoryCount < invoice.subscription.licensedFactoryCount) {
         const activeFactoryCount = await tx.factory.count({ where: { companyId: input.companyId, isActive: true } });
         if (activeFactoryCount > invoice.newFactoryCount) {
           throw new Error(`Reduce active factories to ${invoice.newFactoryCount} or fewer before paying for this renewal quotation`);
