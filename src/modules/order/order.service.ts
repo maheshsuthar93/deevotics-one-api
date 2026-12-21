@@ -121,10 +121,11 @@ export const getOrderAnalytics = async (companyId: string) => {
 export const createOrder = async (
   data: Omit<CreateOrderData, "orderNumber" | "orderCode" | "companyId">,
   companyId: string,
+  transaction?: Prisma.TransactionClient,
 ) => {
-  const isProjectExists = await prisma.project.findFirst({
+  const isProjectExists = !data.projectId || await (transaction ?? prisma).project.findFirst({
     where: {
-      id: data.projectId!,
+      id: data.projectId, customerId:data.customerId,
       companyId,
     },
   });
@@ -133,7 +134,7 @@ export const createOrder = async (
     throw new Error("Project not found");
   }
 
-  const isCustomerExists = await prisma.customer.findFirst({
+  const isCustomerExists = await (transaction ?? prisma).customer.findFirst({
     where: {
       id: data.customerId,
       companyId,
@@ -144,7 +145,7 @@ export const createOrder = async (
     throw new Error("Customer not found");
   }
 
-  const isFactoryExists = await prisma.factory.findFirst({
+  const isFactoryExists = await (transaction ?? prisma).factory.findFirst({
     where: {
       id: data.factoryId,
       companyId,
@@ -158,7 +159,7 @@ export const createOrder = async (
     typeof data.deliveryDate === "string"
       ? normalizeDateTime(data.deliveryDate)
       : data.deliveryDate;
-  return prisma.$transaction(async (tx) => {
+  const write = async (tx: Prisma.TransactionClient) => {
     const year = new Date().getFullYear();
     const [orderNumber, codeSequence] = await Promise.all([
       nextCompanyCodeSequence(tx, companyId, "orderNumber"),
@@ -178,7 +179,8 @@ export const createOrder = async (
         project: true,
       },
     });
-  });
+  };
+  return transaction ? write(transaction) : prisma.$transaction(write);
 };
 
 export const getOrderById = async (id: string, companyId: string) => {

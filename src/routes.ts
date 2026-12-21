@@ -1,3 +1,4 @@
+import quotationRoutes from "./modules/quotation/quotation.routes.js";
 import { Router } from "express";
 import userRoutes from "./modules/user/user.routes.js";
 import orderRoutes from "./modules/order/order.routes.js"; // Import order routes
@@ -44,6 +45,7 @@ router.use("/company/subscription", (_req, res, next) => {
 });
 router.use("/", subscriptionRoutes);
 router.use("/users", authorizeModule("users"), userRoutes);
+router.use("/quotations", authorizeModule("quotations"), quotationRoutes);
 router.use("/orders", authorizeModule("orders"), orderRoutes);
 router.use("/customers", authorizeModule("customers"), customerRoutes);
 router.use("/projects", authorizeModule("projects"), projectRoutes);

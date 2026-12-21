@@ -1,6 +1,13 @@
 import { z } from "zod";
 
+const quotationBranding = {
+  address: z.string().trim().max(500).nullish(),
+  gstin: z.string().trim().toUpperCase().regex(/^[0-9A-Z]{15}$/).nullish(),
+  quotationLogoUrl: z.string().max(80000).regex(/^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/]+=*$/).nullish(),
+};
+
 export const createCompanySchema = z.object({
+  ...quotationBranding,
   name: z
     .string("Name is required")
     .trim()
@@ -13,6 +20,7 @@ export const createCompanySchema = z.object({
 });
 
 export const updateCompanySchema = z.object({
+  ...quotationBranding,
   name: z
     .string("Name is required")
     .trim()

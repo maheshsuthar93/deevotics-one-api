@@ -80,6 +80,7 @@ export function effectiveFactoryLimit(licensedFactoryCount: number, scheduledRen
 }
 
 export function subscriptionFeatureEnabled(features: unknown, feature: string): boolean {
+  if (feature === "quotations") return true;
   if (features === null || features === undefined) return true;
   if (typeof features !== "object" || Array.isArray(features)) return false;
   const value = (features as Record<string, unknown>)[feature];

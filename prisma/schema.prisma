@@ -27,28 +27,32 @@ datasource db {
  * Shipment
  */
 model Company {
-  id            String               @id @default(uuid())
-  name          String
-  isActive      Boolean              @default(true)
-  serviceType   String?
-  ownerName     String?
-  ownerEmail    String?
-  ownerPhone    String?
-  createdAt     DateTime             @default(now())
-  drivers       Driver[]
-  orders        Order[]
-  users         User[]
-  customers     Customer[]
-  warehouses    Warehouse[]
-  projects      Project[]
-  factories     Factory[]
-  sheets        Sheet[]
-  processTypes  ProcessType[]
-  optimizations Optimization[]
-  pieces        Piece[]
-  shipments     Shipment[]
-  packages      Package[]
-  codeCounters  CompanyCodeCounter[]
+  quotationLogoUrl String?
+  address          String?
+  gstin            String?
+  quotations       Quotation[]
+  id               String               @id @default(uuid())
+  name             String
+  isActive         Boolean              @default(true)
+  serviceType      String?
+  ownerName        String?
+  ownerEmail       String?
+  ownerPhone       String?
+  createdAt        DateTime             @default(now())
+  drivers          Driver[]
+  orders           Order[]
+  users            User[]
+  customers        Customer[]
+  warehouses       Warehouse[]
+  projects         Project[]
+  factories        Factory[]
+  sheets           Sheet[]
+  processTypes     ProcessType[]
+  optimizations    Optimization[]
+  pieces           Piece[]
+  shipments        Shipment[]
+  packages         Package[]
+  codeCounters     CompanyCodeCounter[]
 
   materials     Material[]
   hardware      Hardware[]
@@ -113,16 +117,17 @@ model PlatformUser {
 }
 
 model User {
-  id           String     @id @default(uuid())
+  quotations   Quotation[]
+  id           String      @id @default(uuid())
   name         String
-  email        String     @unique
+  email        String      @unique
   passwordHash String
   role         UserRole
-  status       UserStatus @default(ACTIVE)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  status       UserStatus  @default(ACTIVE)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
   companyId    String
-  company      Company    @relation(fields: [companyId], references: [id])
+  company      Company     @relation(fields: [companyId], references: [id])
 
   verifiedSubscriptionPayments SubscriptionPayment[]     @relation("SubscriptionPaymentVerifiedBy")
   subscriptionActivities       SubscriptionActivityLog[] @relation("SubscriptionActivityPerformedBy")
@@ -458,7 +463,8 @@ enum CustomerStatus {
 }
 
 model Customer {
-  id           String    @id @default(uuid())
+  quotations   Quotation[]
+  id           String      @id @default(uuid())
   name         String
   phone        String?
   email        String?
@@ -466,8 +472,8 @@ model Customer {
   contactName  String?
   contactPhone String?
   contactEmail String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
   orders       Order[]
   projects     Project[]
 
@@ -743,7 +749,7 @@ model Material {
   sheets                Sheet[]
   optimizationGroups    OptimizationMaterialGroup[]
 
-  company        Company        @relation(fields: [companyId], references: [id])
+  company        Company         @relation(fields: [companyId], references: [id])
   brand          MaterialBrand?
   color          MaterialColor?
   finish         MaterialFinish?
@@ -751,7 +757,7 @@ model Material {
   specification  String?
   defaultWidth   Float?
   defaultHeight  Float?
-  grainDirection GrainDirection @default(NONE)
+  grainDirection GrainDirection  @default(NONE)
 
   @@unique([companyId, code])
   @@unique([id, companyId])
@@ -759,6 +765,7 @@ model Material {
 }
 
 model OrderItem {
+  description        String?
   id                 String             @id @default(uuid())
   itemNumber         Int
   orderId            String
@@ -815,6 +822,8 @@ enum GrainDirection {
 }
 
 model Order {
+  quotationId  String?     @unique
+  quotation    Quotation?  @relation(fields: [quotationId], references: [id], onDelete: Restrict)
   id           String      @id @default(uuid())
   orderNumber  Int
   orderCode    String
@@ -922,7 +931,8 @@ enum ProjectStatus {
 }
 
 model Project {
-  id          String  @id @default(uuid())
+  quotations  Quotation[]
+  id          String      @id @default(uuid())
   name        String
   description String?
   customerId  String
@@ -1386,4 +1396,111 @@ enum InventoryReferenceType {
   SHIPMENT
   TRANSFER
   STOCK_COUNT
+}
+
+enum QuotationStatus {
+  DRAFT
+  SENT
+  APPROVED
+  REJECTED
+  EXPIRED
+  CANCELLED
+  CONVERTED
+}
+
+enum QuotationUnit {
+  PCS
+  SET
+  SQFT
+  SQM
+  RFT
+  METER
+  LUMPSUM
+}
+
+enum QuotationDiscountType {
+  NONE
+  PERCENTAGE
+  FIXED
+}
+
+model Quotation {
+  id             String                @id @default(uuid())
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  discountType   QuotationDiscountType @default(NONE)
+  discountValue  Decimal               @db.Decimal(18, 2)
+  subtotal       Decimal               @db.Decimal(18, 2)
+  discountAmount Decimal               @db.Decimal(18, 2)
+  taxableAmount  Decimal               @db.Decimal(18, 2)
+  taxAmount      Decimal               @db.Decimal(18, 2)
+  totalAmount    Decimal               @db.Decimal(18, 2)
+  cgstAmount     Decimal               @db.Decimal(18, 2)
+  sgstAmount     Decimal               @db.Decimal(18, 2)
+  igstAmount     Decimal               @db.Decimal(18, 2)
+
+  companyId          String
+  customerId         String
+  projectId          String?
+  createdById        String
+  company            Company         @relation(fields: [companyId], references: [id])
+  customer           Customer        @relation(fields: [customerId], references: [id])
+  project            Project?        @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdBy          User            @relation(fields: [createdById], references: [id])
+  order              Order?
+  items              QuotationItem[]
+  quotationNo        String
+  quotationDate      DateTime        @db.Date
+  validUntil         DateTime?       @db.Date
+  status             QuotationStatus @default(DRAFT)
+  interstate         Boolean         @default(false)
+  notes              String?
+  termsAndConditions String?
+  sentAt             DateTime?
+  approvedAt         DateTime?
+  convertedAt        DateTime?
+  rejectedAt         DateTime?
+  expiredAt          DateTime?
+  cancelledAt        DateTime?
+
+  @@unique([companyId, quotationNo])
+  @@index([companyId, status, validUntil])
+  @@index([companyId, customerId, projectId])
+  @@index([companyId, quotationDate])
+}
+
+model QuotationItem {
+  id             String                @id @default(uuid())
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  discountType   QuotationDiscountType @default(NONE)
+  discountValue  Decimal               @db.Decimal(18, 2)
+  subtotal       Decimal               @db.Decimal(18, 2)
+  discountAmount Decimal               @db.Decimal(18, 2)
+  taxableAmount  Decimal               @db.Decimal(18, 2)
+  taxAmount      Decimal               @db.Decimal(18, 2)
+  totalAmount    Decimal               @db.Decimal(18, 2)
+  cgstAmount     Decimal               @db.Decimal(18, 2)
+  sgstAmount     Decimal               @db.Decimal(18, 2)
+  igstAmount     Decimal               @db.Decimal(18, 2)
+
+  quotationId       String
+  quotation         Quotation     @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  name              String
+  description       String?
+  unit              QuotationUnit
+  sortOrder         Int
+  manual            Boolean
+  taxRate           Decimal       @db.Decimal(5, 2)
+  unitPrice         Decimal       @db.Decimal(18, 2)
+  quantity          Decimal       @db.Decimal(14, 3)
+  measurement       Decimal       @db.Decimal(22, 8)
+  billableQuantity  Decimal       @db.Decimal(24, 8)
+  allocatedDiscount Decimal       @db.Decimal(18, 2)
+  width             Decimal?      @db.Decimal(12, 3)
+  height            Decimal?      @db.Decimal(12, 3)
+  depth             Decimal?      @db.Decimal(12, 3)
+  length            Decimal?      @db.Decimal(12, 3)
+
+  @@unique([quotationId, sortOrder])
 }

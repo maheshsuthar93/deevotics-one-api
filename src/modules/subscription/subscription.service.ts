@@ -872,7 +872,7 @@ export const createPlan = (input: {
 }) => prisma.subscriptionPlan.create({
   data: {
     ...input,
-    features: (input.features ?? {}) as Prisma.InputJsonValue,
+    features: { ...input.features, quotations: true } as Prisma.InputJsonValue,
     monthlyPricePerFactory: new Prisma.Decimal(input.monthlyPricePerFactory),
     yearlyPricePerFactory: new Prisma.Decimal(input.yearlyPricePerFactory),
   },
@@ -892,7 +892,7 @@ export const updatePlan = (id: string, input: {
   where: { id },
   data: {
     ...input,
-    ...(input.features !== undefined ? { features: input.features as Prisma.InputJsonValue } : {}),
+    ...(input.features !== undefined ? { features: { ...input.features, quotations: true } as Prisma.InputJsonValue } : {}),
     ...(input.monthlyPricePerFactory !== undefined ? { monthlyPricePerFactory: new Prisma.Decimal(input.monthlyPricePerFactory) } : {}),
     ...(input.yearlyPricePerFactory !== undefined ? { yearlyPricePerFactory: new Prisma.Decimal(input.yearlyPricePerFactory) } : {}),
   },

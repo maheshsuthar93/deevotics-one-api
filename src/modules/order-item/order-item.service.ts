@@ -3,6 +3,7 @@ import { prisma } from "../../config/prisma.js";
 import { Prisma } from "../../generated/client.js";
 import * as XLSX from "xlsx";
 type CreateOrderItemData = {
+  description?: string | null;
   orderId: string;
   name: string;
   quantity: number;
@@ -138,8 +139,8 @@ const calculateItemProduction = (
   };
 };
 
-export const createOrderItem = async (data: CreateOrderItemData) => {
-  const isOrderExists = await prisma.order.findUnique({
+export const createOrderItem = async (data: CreateOrderItemData, transaction?: Prisma.TransactionClient) => {
+  const isOrderExists = await (transaction ?? prisma).order.findUnique({
     where: {
       id: data.orderId,
     },
@@ -149,7 +150,7 @@ export const createOrderItem = async (data: CreateOrderItemData) => {
     throw new Error("Order not found");
   }
 
-  return prisma.$transaction(async (tx) => {
+  const write = async (tx: Prisma.TransactionClient) => {
     const lastItem = await tx.orderItem.findFirst({
       where: {
         orderId: data.orderId,
@@ -169,6 +170,7 @@ export const createOrderItem = async (data: CreateOrderItemData) => {
         orderId: data.orderId,
         itemNumber,
         name: data.name,
+        description: data.description,
         quantity: data.quantity,
         allocationStrategy: data.allocationStrategy,
         overallWidth: data.overallWidth,
@@ -178,7 +180,8 @@ export const createOrderItem = async (data: CreateOrderItemData) => {
     });
 
     return orderItem;
-  });
+  };
+  return transaction ? write(transaction) : prisma.$transaction(write);
 };
 
 export const getOrderItemById = async (id: string, companyId: string) => {

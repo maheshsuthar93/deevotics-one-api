@@ -120,3 +120,9 @@ test("renewal after expiry begins a new term at the renewal date", () => {
   assert.equal(result.startDate.toISOString(), "2026-02-01T00:00:00.000Z");
   assert.equal(result.endDate.toISOString(), "2027-02-01T00:00:00.000Z");
 });
+
+test("quotations are included for every plan and legacy snapshot", () => {
+  for (const snapshot of [null, {}, { quotations: false }, { orders: true }, { quotations: true }]) {
+    assert.equal(subscriptionFeatureEnabled(snapshot, "quotations"), true);
+  }
+});

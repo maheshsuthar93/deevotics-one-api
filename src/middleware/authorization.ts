@@ -4,7 +4,7 @@ import { sendResponse } from "../utils/apiResponse.js";
 import { checkCompanySubscriptionAccess } from "../modules/subscription/subscription.service.js";
 
 type Resource =
-  | "companies" | "users" | "orders" | "customers" | "projects"
+  | "companies" | "users" | "orders" | "quotations" | "customers" | "projects"
   | "shipments" | "inventory" | "warehouses" | "factories"
   | "production" | "dashboard";
 type Action = "read" | "create" | "update" | "delete";
@@ -13,16 +13,16 @@ const grants: Record<UserRole, Partial<Record<Resource, Action[]>>> = {
   ADMIN: {
     companies: ["read", "update"],
     ...Object.fromEntries(
-    (["users", "orders", "customers", "projects", "shipments", "inventory", "warehouses", "factories", "production", "dashboard"] as Resource[])
+    (["users", "orders", "quotations", "customers", "projects", "shipments", "inventory", "warehouses", "factories", "production", "dashboard"] as Resource[])
       .map((resource) => [resource, ["read", "create", "update", "delete"]]),
     ),
   },
   MANAGER: Object.fromEntries(
-    (["orders", "customers", "projects", "shipments", "inventory", "warehouses", "factories", "production", "dashboard"] as Resource[])
+    (["orders", "quotations", "customers", "projects", "shipments", "inventory", "warehouses", "factories", "production", "dashboard"] as Resource[])
       .map((resource) => [resource, ["read", "create", "update"]]),
   ),
   SALES: {
-    orders: ["read", "create", "update"], customers: ["read", "create", "update"],
+    quotations: ["read", "create", "update"], orders: ["read", "create", "update"], customers: ["read", "create", "update"],
     projects: ["read", "create", "update"], shipments: ["read"], dashboard: ["read"],
   },
   OPERATOR: {
@@ -38,7 +38,7 @@ export function authorizeModule(resource: Resource) {
       | undefined;
     const role = authUser?.role;
     if (!role || !authUser.companyId) return sendResponse(res, 401, "Authentication required");
-    const lifecycleOperation = /\/(pack|load|start-production|complete-production|select|cancel|classify|update-process-status)(\/|$)/.test(req.originalUrl);
+    const lifecycleOperation = /\/(send|approve|reject|convert-to-order|pack|load|start-production|complete-production|select|cancel|classify|update-process-status)(\/|$)/.test(req.originalUrl);
     const action: Action = req.method === "GET" || req.method === "HEAD"
       ? "read"
       : req.method === "POST"
@@ -51,7 +51,7 @@ export function authorizeModule(resource: Resource) {
       return sendResponse(res, 403, "You do not have permission to perform this action");
     }
     const operationalResource = [
-      "orders",
+      "orders", "quotations",
       "customers",
       "projects",
       "shipments",
