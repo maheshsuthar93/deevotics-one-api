@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { fileURLToPath } from "node:url";
+import { buildPartsTemplate } from "./parts-template.js";
 import { z } from "zod";
 
 import * as service from "./order-item-part.service.js";
@@ -14,21 +14,14 @@ import {
 import { generatePartNumber } from "../../utils/appUtil.js";
 import { sendResponse } from "../../utils/apiResponse.js";
 
-export const downloadPartsTemplate = (_req: Request, res: Response) => {
-  return res.download(
-    fileURLToPath(
-      new URL(
-        "../../../templates/order-item-parts-template.xlsx",
-        import.meta.url,
-      ),
-    ),
-    "order-item-parts-template.xlsx",
-    (error) => {
-      if (error && !res.headersSent) {
-        return sendResponse(res, 500, "Unable to download the Parts template");
-      }
-    },
-  );
+export const downloadPartsTemplate = async (_req: Request, res: Response) => {
+  try {
+    const buffer = await buildPartsTemplate(res.locals.authUser.companyId);
+    return res.set("Cache-Control", "private, no-store")
+      .attachment("order-item-parts-template.xlsx").send(buffer);
+  } catch {
+    return sendResponse(res, 500, "Unable to download the Parts template");
+  }
 };
 
 export const getOrderItemPartsByItemId = async (

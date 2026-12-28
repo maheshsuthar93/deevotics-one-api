@@ -1,3 +1,4 @@
+import { activeMaterials, materialLabel } from "./parts-template.js";
 import { prisma } from "../../config/prisma.js";
 import { Prisma } from "../../generated/client.js";
 import * as XLSX from "xlsx";
@@ -137,7 +138,7 @@ function parseBoolean(
 
 function parseWorkbook(buffer: Buffer): ParsedRow[] {
   const workbook = XLSX.read(buffer, { type: "buffer", cellDates: false });
-  const sheetName = workbook.SheetNames[1]; //Sheet
+  const sheetName = workbook.Sheets["Parts Template"] ? "Parts Template" : workbook.SheetNames[1];
   if (!sheetName) throw new Error("The workbook does not contain a worksheet.");
   const rows = XLSX.utils.sheet_to_json<ParsedRow>(workbook.Sheets[sheetName], {
     defval: "",
@@ -147,51 +148,47 @@ function parseWorkbook(buffer: Buffer): ParsedRow[] {
     const normalized: ParsedRow = {};
     for (const [key, value] of Object.entries(row))
       normalized[key.trim()] = value;
+    normalized.__rowNum__ = row.__rowNum__;
     return normalized;
   });
 }
 
-async function resolveMaterial(row: ParsedRow, companyId: string) {
-  const code = textValue(row.materialCode);
-  const name = textValue(row.materialName);
-
-  if (code) {
-    const material = await prisma.material.findFirst({
-      where: {
-        companyId,
-        code: { equals: code, mode: "insensitive" },
-        isActive: true,
-      },
-      select: { id: true, code: true, name: true, thickness: true },
-    });
-    if (material) return { material, error: undefined as string | undefined };
+async function materialResolver(companyId: string) {
+  const materials = await activeMaterials(companyId);
+  type Material = (typeof materials)[number];
+  const byCode = new Map<string, Material | null>();
+  const exactCodes = new Map<string, Material>();
+  const byName = new Map<string, Material | null>();
+  for (const material of materials) {
+    exactCodes.set(material.code, material);
+    const code = material.code.toLowerCase();
+    byCode.set(code, byCode.has(code) ? null : material);
+    const key = material.name.trim().toLowerCase();
+    byName.set(key, byName.has(key) ? null : material);
   }
 
-  if (name) {
-    const matches = await prisma.material.findMany({
-      where: {
-        companyId,
-        name: { equals: name, mode: "insensitive" },
-        isActive: true,
-      },
-      select: { id: true, code: true, name: true, thickness: true },
-      take: 2,
-    });
-    if (matches.length === 1)
-      return { material: matches[0], error: undefined as string | undefined };
-    if (matches.length > 1)
-      return {
-        material: undefined,
-        error: `Material name '${name}' is ambiguous; provide materialCode.`,
-      };
-  }
+  return (row: ParsedRow): { material?: Material; error?: string } => {
+    const code = textValue(row.materialCode);
+    const selection = textValue(row.materialName);
+    const name = selection.toLowerCase();
+    if (!code && !name) return { error: "materialCode or materialName is required." };
 
-  return {
-    material: undefined,
-    error:
-      code || name
-        ? `No active material matched code '${code}' or name '${name}'.`
-        : "materialCode or materialName is required.",
+    const separator = selection.indexOf(" | ");
+    const labelCode = separator > 0 && !byName.has(name)
+      ? selection.slice(0, separator)
+      : "";
+    const lookup = code || labelCode;
+    const material = lookup
+      ? exactCodes.get(lookup) ?? byCode.get(lookup.toLowerCase())
+      : byName.get(name);
+    if (material === null)
+      return { error: "Ambiguous material. Select a material from the dropdown." };
+    if (!material)
+      return { error: "No active material matches this selection in your company." };
+    if (name && name !== material.name.trim().toLowerCase() &&
+        name !== materialLabel(material).toLowerCase())
+      return { error: "Material code and name or details conflict. Select the material from a fresh template." };
+    return { material };
   };
 }
 
@@ -238,9 +235,10 @@ async function validateOrderItemPartImport(
     };
   }
 
+  const resolveMaterial = await materialResolver(companyId);
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index];
-    const sourceRow = index + 2; // Header is row 1.
+    const sourceRow = Number(row.__rowNum__ ?? index + 1) + 1;
     const rowIssues: ImportIssue[] = [];
     const name = textValue(row.partName) || textValue(row.name);
     if (!name)
@@ -372,7 +370,7 @@ async function validateOrderItemPartImport(
       }
     }
 
-    const materialResult = await resolveMaterial(row, companyId);
+    const materialResult = resolveMaterial(row);
     if (
       materialResult.material &&
       numbers.thickness !== materialResult.material.thickness
