@@ -28,6 +28,8 @@ datasource db {
  */
 model Company {
   quotationLogoUrl String?
+  primaryColor     String?
+  secondaryColor   String?
   address          String?
   gstin            String?
   quotations       Quotation[]

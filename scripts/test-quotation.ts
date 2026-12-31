@@ -127,7 +127,12 @@ try {
     projectId,
     items: Array(50).fill(line),
   });
-  const bytes = await pdf(await detail(companyId, many.id));
+  const branding = { primaryColor: "#663399", secondaryColor: "#CC6600" };
+  await db.company.update({ where: { id: companyId }, data: branding });
+  const branded = await detail(companyId, many.id);
+  assert.equal(branded.company.primaryColor, branding.primaryColor);
+  assert.equal(branded.company.secondaryColor, branding.secondaryColor);
+  const bytes = await pdf(branded);
   assert((bytes.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length > 1);
   await call("send", many.id);
   await db.quotation.update({

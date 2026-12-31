@@ -1,5 +1,7 @@
 import PDFDocument from "pdfkit";
+import sharp from "sharp";
 import { fileURLToPath } from "node:url";
+import { brandColor } from "../company/company.validation.js";
 import type { detail } from "./quotation.service.js";
 import { amountInWords, dateLabel, inr } from "./quotation.format.js";
 
@@ -18,18 +20,18 @@ const margin = 38;
 const fonts = fileURLToPath(
   new URL("../../../templates/fonts/", import.meta.url),
 );
-type Style = { size: number; color: string; bold?: boolean };
+type Style = { size: number; color: keyof typeof colors; bold?: boolean };
 const styles = {
-  company: { size: 16, color: colors.navy, bold: true },
-  title: { size: 22, color: colors.navy, bold: true },
-  section: { size: 9, color: colors.teal, bold: true },
-  strong: { size: 10, color: colors.navy, bold: true },
-  body: { size: 9, color: colors.ink },
-  small: { size: 8, color: colors.muted },
-  item: { size: 9, color: colors.navy, bold: true },
-  number: { size: 8.5, color: colors.ink },
-  header: { size: 8, color: colors.white, bold: true },
-  total: { size: 13, color: colors.teal, bold: true },
+  company: { size: 16, color: "navy", bold: true },
+  title: { size: 22, color: "navy", bold: true },
+  section: { size: 9, color: "teal", bold: true },
+  strong: { size: 10, color: "navy", bold: true },
+  body: { size: 9, color: "ink" },
+  small: { size: 8, color: "muted" },
+  item: { size: 9, color: "navy", bold: true },
+  number: { size: 8.5, color: "ink" },
+  header: { size: 8, color: "white", bold: true },
+  total: { size: 13, color: "teal", bold: true },
 } satisfies Record<string, Style>;
 type Line = { text: string; style: Style; height: number };
 const height = (rows: Line[]) => rows.reduce((n, r) => n + r.height, 0);
@@ -54,13 +56,44 @@ function dimensions(i: Item) {
     .join("   ");
 }
 
+// PDFKit may decode PNGs asynchronously after image() returns. Validate the
+// complete image first, then embed the original bytes without re-encoding.
+async function companyLogo(value: unknown): Promise<Buffer | undefined> {
+  if (typeof value !== "string" || value.length > 80000) return;
+  const match = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$/.exec(
+    value.trim(),
+  );
+  if (!match) return;
+  const bytes = Buffer.from(match[2], "base64");
+  const signature = Buffer.from(
+    match[1] === "png" ? "89504e470d0a1a0a" : "ffd8ff",
+    "hex",
+  );
+  if (!bytes.subarray(0, signature.length).equals(signature)) return;
+  try {
+    await sharp(bytes, { failOn: "warning" }).resize(1, 1).raw().toBuffer();
+    return bytes;
+  } catch {
+    return;
+  }
+}
+
 class QuotationDocument {
+  readonly palette: typeof colors;
   readonly doc = new PDFDocument({ size: "A4", margin: 0, bufferPages: true });
   readonly width = this.doc.page.width - margin * 2;
   readonly right = margin + this.width;
   readonly bottom = this.doc.page.height - margin - 38;
   y = margin;
-  constructor(readonly quote: Quote) {
+  constructor(
+    readonly quote: Quote,
+    readonly logo?: Buffer,
+  ) {
+    this.palette = {
+      ...colors,
+      navy: brandColor.parse(quote.company.primaryColor) ?? colors.navy,
+      teal: brandColor.parse(quote.company.secondaryColor) ?? colors.teal,
+    };
     this.doc.registerFont("Regular", fonts + "Inter-Regular.ttf");
     this.doc.registerFont("Bold", fonts + "Inter-Bold.ttf");
     this.doc.info.Title = "Quotation " + quote.quotationNo;
@@ -70,7 +103,7 @@ class QuotationDocument {
     return this.doc
       .font(style.bold ? "Bold" : "Regular")
       .fontSize(style.size)
-      .fillColor(style.color);
+      .fillColor(this.palette[style.color]);
   }
   // Each line is positioned explicitly. PDFKit never paginates a single cell independently.
   text(
@@ -154,20 +187,16 @@ class QuotationDocument {
   header() {
     const { company: c, quotationDate, validUntil, quotationNo } = this.quote;
     let x = margin;
-    if (
-      c.quotationLogoUrl &&
-      /^data:image\/(png|jpeg);base64,/.test(c.quotationLogoUrl)
-    ) {
+    if (this.logo) {
       try {
-        this.doc.image(
-          Buffer.from(c.quotationLogoUrl.split(",")[1], "base64"),
-          x,
-          this.y,
-          { fit: [44, 44], align: "center", valign: "center" },
-        );
+        this.doc.image(this.logo, x, this.y, {
+          fit: [44, 44],
+          align: "center",
+          valign: "center",
+        });
         x += 56;
       } catch {
-        /* A missing or unreadable logo leaves the full column for the company name. */
+        // Keep the original name block at the logo origin on embedding failure.
       }
     }
     const w = this.right - 188 - x;
@@ -192,7 +221,7 @@ class QuotationDocument {
       this.right - 188,
       this.y + 30,
       188,
-      { ...styles.strong, color: colors.teal },
+      { ...styles.strong, color: "teal" },
       true,
     );
     pair("Quotation date", dateLabel(quotationDate), 52);
@@ -279,7 +308,9 @@ class QuotationDocument {
     cols[1].w = this.width - cols.reduce((n, c) => n + c.w, 0);
     const descWidth = cols[1].w - 10;
     const header = () => {
-      this.doc.roundedRect(margin, this.y, this.width, 27, 3).fill(colors.navy);
+      this.doc
+        .roundedRect(margin, this.y, this.width, 27, 3)
+        .fill(this.palette.navy);
       let x = margin;
       cols.forEach(({ label, w }, j) => {
         this.text(label, x + 5, this.y + 8, w - 10, styles.header, j > 1);
@@ -494,9 +525,10 @@ class QuotationDocument {
   }
 }
 
-export function pdf(q: Quote): Promise<Buffer> {
+export async function pdf(q: Quote): Promise<Buffer> {
+  const logo = await companyLogo(q.company.quotationLogoUrl);
   return new Promise((resolve, reject) => {
-    const layout = new QuotationDocument(q);
+    const layout = new QuotationDocument(q, logo);
     const chunks: Buffer[] = [];
     layout.doc
       .on("data", (chunk) => chunks.push(chunk))

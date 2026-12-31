@@ -1,4 +1,6 @@
 // Run with node --import tsx scripts/quotation-pdf-samples.mjs <output-directory>
+import sharp from "sharp";
+import { inflateSync } from "node:zlib";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { draft } from "../src/modules/quotation/quotation.validation.ts";
@@ -132,6 +134,7 @@ async function render(
     ]),
   };
   await writeFile(join(dir, name + ".pdf"), buffer);
+  return buffer;
 }
 await render("quotation-sample", items, {
   discountType: "FIXED",
@@ -192,4 +195,101 @@ await render(
   },
   { ...company, quotationLogoUrl: "data:image/png;base64,bad" },
 );
+// Compare PDFKit page drawing instructions, excluding timestamps and document IDs.
+function pagesOf(buffer) {
+  const source = buffer.toString("latin1");
+  return [...source.matchAll(/\/Contents (\d+) 0 R/g)].map(([, id]) => {
+    const start = source.indexOf("\n" + id + " 0 obj\n");
+    assert(start >= 0);
+    const offset = source.indexOf("stream\n", start) + 7;
+    return inflateSync(buffer.subarray(offset)).toString("latin1");
+  });
+}
+const primary = "#663399";
+const secondary = "#CC6600";
+const custom = { primaryColor: primary, secondaryColor: secondary };
+const noLogo = { ...company, quotationLogoUrl: null };
+const jpeg = await sharp(Buffer.from(logo.split(",")[1], "base64"))
+  .jpeg()
+  .toBuffer();
+const variants = {
+  "logo-jpeg": {
+    ...company,
+    quotationLogoUrl: "data:image/jpeg;base64," + jpeg.toString("base64"),
+  },
+  "logo-default": company,
+  "logo-custom": { ...company, ...custom },
+  "name-default": noLogo,
+  "name-custom": { ...noLogo, ...custom },
+  "invalid-logo": {
+    ...company,
+    ...custom,
+    quotationLogoUrl: logo.slice(0, 90),
+  },
+  "inaccessible-logo": {
+    ...company,
+    quotationLogoUrl: "https://invalid.example/logo.png",
+  },
+  "empty-logo": { ...company, quotationLogoUrl: " " },
+  "invalid-primary": {
+    ...noLogo,
+    primaryColor: "invalid",
+    secondaryColor: secondary,
+  },
+  "invalid-secondary": {
+    ...noLogo,
+    primaryColor: primary,
+    secondaryColor: "#zzzzzz",
+  },
+  "null-colors": { ...noLogo, primaryColor: null, secondaryColor: null },
+  "long-name": {
+    ...noLogo,
+    ...custom,
+    name: "Alder & Form Architectural Interiors, Furniture Manufacturing and Custom Woodworking Private Limited",
+  },
+};
+const outputs = Object.fromEntries(
+  await Promise.all(
+    Object.entries(variants).map(async ([key, issuer]) => {
+      const bytes = await render(key, items, {}, issuer);
+      const pages = pagesOf(bytes);
+      assert(pages.length > 0);
+      assert.equal(pages[0].includes("/I1 Do"), key.startsWith("logo-"), key);
+      return [key, pages.join("\n")];
+    }),
+  ),
+);
+function rgb(hex) {
+  return (
+    hex
+      .slice(1)
+      .match(/../g)
+      .map((x) => parseInt(x, 16) / 255)
+      .join(" ") + " scn"
+  );
+}
+function recolor(base, p, s) {
+  assert(base.includes(rgb("#17344A")) && base.includes(rgb("#087D78")));
+  return base
+    .replaceAll(rgb("#17344A"), rgb(p))
+    .replaceAll(rgb("#087D78"), rgb(s));
+}
+for (const kind of ["logo", "name"]) {
+  assert.equal(
+    outputs[kind + "-custom"],
+    recolor(outputs[kind + "-default"], primary, secondary),
+  );
+}
+assert.equal(
+  outputs["invalid-primary"],
+  recolor(outputs["name-default"], "#17344A", secondary),
+);
+assert.equal(
+  outputs["invalid-secondary"],
+  recolor(outputs["name-default"], primary, "#087D78"),
+);
+assert.equal(outputs["invalid-logo"], outputs["name-custom"]);
+for (const key of ["empty-logo", "inaccessible-logo", "null-colors"])
+  assert.equal(outputs[key], outputs["name-default"]);
+
 await writeFile(join(dir, "manifest.json"), JSON.stringify(manifest));

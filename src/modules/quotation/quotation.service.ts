@@ -19,6 +19,8 @@ const include = {
       address: true,
       gstin: true,
       quotationLogoUrl: true,
+      primaryColor: true,
+      secondaryColor: true,
     },
   },
   order: { select: { id: true, orderCode: true } },
