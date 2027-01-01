@@ -212,7 +212,27 @@ const noLogo = { ...company, quotationLogoUrl: null };
 const jpeg = await sharp(Buffer.from(logo.split(",")[1], "base64"))
   .jpeg()
   .toBuffer();
+async function paddedLogo(width, height) {
+  const bytes = await sharp({
+    create: { width, height, channels: 4, background: "#17344A" },
+  })
+    .extend({
+      top: 100,
+      bottom: 100,
+      left: 100,
+      right: 100,
+      background: "#00000000",
+    })
+    .png()
+    .toBuffer();
+  return {
+    ...company,
+    quotationLogoUrl: "data:image/png;base64," + bytes.toString("base64"),
+  };
+}
 const variants = {
+  "logo-wide": await paddedLogo(400, 100),
+  "logo-tall": await paddedLogo(100, 200),
   "logo-jpeg": {
     ...company,
     quotationLogoUrl: "data:image/jpeg;base64," + jpeg.toString("base64"),
@@ -293,3 +313,7 @@ for (const key of ["empty-logo", "inaccessible-logo", "null-colors"])
   assert.equal(outputs[key], outputs["name-default"]);
 
 await writeFile(join(dir, "manifest.json"), JSON.stringify(manifest));
+
+assert(outputs["logo-wide"].includes("140 0 0 -35 "));
+assert(outputs["logo-tall"].includes("32 0 0 -64 "));
+assert(outputs["logo-default"].includes("60 0 0 -60 "));

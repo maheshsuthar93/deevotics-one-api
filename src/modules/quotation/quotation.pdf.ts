@@ -57,8 +57,9 @@ function dimensions(i: Item) {
 }
 
 // PDFKit may decode PNGs asynchronously after image() returns. Validate the
-// complete image first, then embed the original bytes without re-encoding.
-async function companyLogo(value: unknown): Promise<Buffer | undefined> {
+// complete image first and remove transparent padding only for the PDF.
+type Logo = { data: Buffer; ratio: number };
+async function companyLogo(value: unknown): Promise<Logo | undefined> {
   if (typeof value !== "string" || value.length > 80000) return;
   const match = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/]+={0,2})$/.exec(
     value.trim(),
@@ -71,8 +72,21 @@ async function companyLogo(value: unknown): Promise<Buffer | undefined> {
   );
   if (!bytes.subarray(0, signature.length).equals(signature)) return;
   try {
-    await sharp(bytes, { failOn: "warning" }).resize(1, 1).raw().toBuffer();
-    return bytes;
+    const image = sharp(bytes, { failOn: "warning" }).rotate();
+    const { hasAlpha } = await image.metadata();
+    if (hasAlpha) {
+      image.trim({ background: "#00000000", threshold: 1 });
+    }
+    const { data, info } = await image
+      .resize({
+        width: 1200,
+        height: 1200,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .png()
+      .toBuffer({ resolveWithObject: true });
+    return { data, ratio: info.width / info.height };
   } catch {
     return;
   }
@@ -87,7 +101,7 @@ class QuotationDocument {
   y = margin;
   constructor(
     readonly quote: Quote,
-    readonly logo?: Buffer,
+    readonly logo?: Logo,
   ) {
     this.palette = {
       ...colors,
@@ -187,14 +201,20 @@ class QuotationDocument {
   header() {
     const { company: c, quotationDate, validUntil, quotationNo } = this.quote;
     let x = margin;
+    let issuerTop = this.y;
+    const headerHeight = validUntil ? 79 : 64;
     if (this.logo) {
       try {
-        this.doc.image(this.logo, x, this.y, {
-          fit: [44, 44],
-          align: "center",
-          valign: "center",
-        });
-        x += 56;
+        const { data, ratio } = this.logo;
+        const wide = ratio >= 1.5;
+        const maxHeight = wide ? 52 : ratio < 1 ? 64 : 60;
+        const maxWidth = wide ? 140 : ratio < 1 ? 52 : 60;
+        const width = Math.min(maxWidth, maxHeight * ratio);
+        const h = width / ratio;
+        const top = wide ? this.y : this.y + (headerHeight - h) / 2;
+        this.doc.image(data, x, top, { width });
+        if (wide) issuerTop += h + 5;
+        else x += width + 12;
       } catch {
         // Keep the original name block at the logo origin on embedding failure.
       }
@@ -210,7 +230,7 @@ class QuotationDocument {
       ),
       ...this.lines(c.gstin ? "GSTIN  " + c.gstin : null, w, styles.small),
     ];
-    this.block(issuer, x, this.y, w);
+    this.block(issuer, x, issuerTop, w);
     const pair = (label: string, v: string, offset: number) => {
       this.text(label, this.right - 148, this.y + offset, 75, styles.small);
       this.text(v, this.right - 76, this.y + offset, 76, styles.number, true);
@@ -226,7 +246,7 @@ class QuotationDocument {
     );
     pair("Quotation date", dateLabel(quotationDate), 52);
     if (validUntil) pair("Valid until", dateLabel(validUntil), 67);
-    this.y += Math.max(height(issuer), validUntil ? 79 : 64) + 12;
+    this.y = Math.max(issuerTop + height(issuer), this.y + headerHeight) + 12;
     this.rule(this.y);
     this.y += 15;
   }
