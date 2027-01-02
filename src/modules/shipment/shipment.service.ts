@@ -1,5 +1,9 @@
 import { prisma } from "../../config/prisma.js";
-import { OrderStatus, Prisma, ShipmentStatus } from "../../generated/browser.js";
+import {
+  OrderStatus,
+  Prisma,
+  ShipmentStatus,
+} from "../../generated/browser.js";
 import { nextCompanyCodeSequence } from "../../utils/companyCode.js";
 
 const allowedShipmentTransitions: Record<ShipmentStatus, ShipmentStatus[]> = {
@@ -13,21 +17,36 @@ const allowedShipmentTransitions: Record<ShipmentStatus, ShipmentStatus[]> = {
   [ShipmentStatus.CANCELLED]: [],
 };
 
-const assertPackagesReadyForDispatch = async (
+async function dispatchBlocker(
   tx: Prisma.TransactionClient,
   shipmentId: string,
-) => {
-  const packages = await tx.package.findMany({
-    where: { shipmentId },
+  orderId: string,
+) {
+  const order = await tx.order.findUniqueOrThrow({
+    where: { id: orderId },
     select: { status: true },
   });
-  if (packages.length === 0) {
-    throw new Error("Shipment must contain at least one package");
-  }
-  if (packages.some((pkg) => pkg.status !== "LOADED")) {
-    throw new Error("All packages must be LOADED before shipment can be dispatched");
-  }
-};
+  if (order.status !== OrderStatus.COMPLETED)
+    return "Complete the order before dispatch.";
+  const packages = await tx.package.findMany({
+    where: { orderId },
+    select: { shipmentId: true, status: true },
+  });
+  if (!packages.length) return "Add at least one package before dispatch.";
+  if (packages.some((pkg) => pkg.shipmentId !== shipmentId))
+    return "Assign all order packages to this shipment.";
+  const missing = await tx.piece.count({
+    where: {
+      isDeleted: false,
+      part: { orderItem: { orderId } },
+      packageItems: { none: {} },
+    },
+  });
+  if (missing) return `Pack the remaining ${missing} physical piece(s).`;
+  if (packages.some((pkg) => pkg.status !== "LOADED"))
+    return "Load all packages before dispatch.";
+  return null;
+}
 
 const syncOrderWithShipment = async (
   tx: Prisma.TransactionClient,
@@ -59,6 +78,7 @@ const transitionShipmentInTransaction = async (
   companyId: string,
   nextStatus: ShipmentStatus,
 ) => {
+  await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id=${shipmentId} FOR UPDATE`;
   const shipment = await tx.shipment.findFirst({
     where: { id: shipmentId, order: { companyId } },
     select: { id: true, orderId: true, status: true },
@@ -72,14 +92,8 @@ const transitionShipmentInTransaction = async (
   }
 
   if (nextStatus === ShipmentStatus.DISPATCHED) {
-    const order = await tx.order.findFirst({
-      where: { id: shipment.orderId, companyId },
-      select: { status: true },
-    });
-    if (order?.status !== OrderStatus.COMPLETED) {
-      throw new Error("Only completed orders can be dispatched");
-    }
-    await assertPackagesReadyForDispatch(tx, shipmentId);
+    const blocker = await dispatchBlocker(tx, shipmentId, shipment.orderId);
+    if (blocker) throw new Error(blocker);
   }
 
   const now = new Date();
@@ -87,12 +101,16 @@ const transitionShipmentInTransaction = async (
     where: { id: shipmentId, status: shipment.status },
     data: {
       status: nextStatus,
-      ...(nextStatus === ShipmentStatus.DISPATCHED ? { dispatchDate: now } : {}),
+      ...(nextStatus === ShipmentStatus.DISPATCHED
+        ? { dispatchDate: now }
+        : {}),
       ...(nextStatus === ShipmentStatus.DELIVERED ? { deliveryDate: now } : {}),
     },
   });
   if (result.count !== 1) {
-    throw new Error("Shipment status changed before the update could be applied");
+    throw new Error(
+      "Shipment status changed before the update could be applied",
+    );
   }
 
   await syncOrderWithShipment(tx, shipment.orderId, nextStatus);
@@ -164,10 +182,7 @@ export const getShipments = async (
 };
 
 export const createShipment = async (
-  data: Omit<
-    Prisma.ShipmentUncheckedCreateInput,
-    "shipmentNo" | "companyId"
-  >,
+  data: Omit<Prisma.ShipmentUncheckedCreateInput, "shipmentNo" | "companyId">,
   companyId: string,
 ) => {
   if (data.status && data.status !== ShipmentStatus.PENDING) {
@@ -220,11 +235,7 @@ export const createShipment = async (
   const projectAddress = order.project;
 
   return prisma.$transaction(async (tx) => {
-    const sequence = await nextCompanyCodeSequence(
-      tx,
-      companyId,
-      "shipmentNo",
-    );
+    const sequence = await nextCompanyCodeSequence(tx, companyId, "shipmentNo");
 
     return tx.shipment.create({
       data: {
@@ -252,12 +263,13 @@ export const createShipment = async (
 };
 
 export const getShipmentById = async (id: string, companyId: string) => {
-  return prisma.shipment.findFirst({
+  const shipment = await prisma.shipment.findFirst({
     where: { id, order: { companyId } },
     include: {
       order: {
         select: {
           id: true,
+          factoryId: true,
           orderNumber: true,
           orderCode: true,
           customer: {
@@ -285,6 +297,15 @@ export const getShipmentById = async (id: string, companyId: string) => {
       packages: true,
     },
   });
+  if (!shipment) return null;
+  return {
+    ...shipment,
+    factoryId: shipment.order.factoryId,
+    dispatchBlocker:
+      shipment.status === "PENDING"
+        ? await dispatchBlocker(prisma, id, shipment.orderId)
+        : null,
+  };
 };
 
 export const updateShipment = async (
@@ -299,14 +320,24 @@ export const updateShipment = async (
     });
     if (!existingShipment) throw new Error("Shipment not found");
 
+    if (
+      existingShipment.status !== "PENDING" &&
+      (existingShipment.status === "DELIVERED" ||
+        existingShipment.status === "CANCELLED" ||
+        Object.keys(data).some((key) => key !== "status"))
+    )
+      throw new Error("Only pending shipments can be edited");
     const requestedStatus =
       typeof data.status === "string"
         ? (data.status as ShipmentStatus)
         : undefined;
     const statusChanged =
-      requestedStatus !== undefined && requestedStatus !== existingShipment.status;
+      requestedStatus !== undefined &&
+      requestedStatus !== existingShipment.status;
     const nextOrderId =
-      typeof data.orderId === "string" ? data.orderId : existingShipment.orderId;
+      typeof data.orderId === "string"
+        ? data.orderId
+        : existingShipment.orderId;
     const orderChanged = nextOrderId !== existingShipment.orderId;
 
     if (statusChanged && orderChanged) {
@@ -318,9 +349,13 @@ export const updateShipment = async (
       if (existingShipment.status !== ShipmentStatus.PENDING) {
         throw new Error("Only pending shipments can be moved to another order");
       }
-      const packageCount = await tx.package.count({ where: { shipmentId: id } });
+      const packageCount = await tx.package.count({
+        where: { shipmentId: id },
+      });
       if (packageCount > 0) {
-        throw new Error("Shipment with packages cannot be moved to another order");
+        throw new Error(
+          "Shipment with packages cannot be moved to another order",
+        );
       }
 
       const order = await tx.order.findFirst({
@@ -417,112 +452,120 @@ export const updateShipment = async (
   });
 };
 
-export const deleteShipment = async (id: string, companyId: string) => {
-  const shipment = await prisma.shipment.findFirst({
-    where: { id, order: { companyId } },
-    select: { id: true },
-  });
-  if (!shipment) throw new Error("Shipment not found");
+export const deleteShipment = async (id: string, companyId: string) =>
+  prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id=${id} FOR UPDATE`;
+    const shipment = await tx.shipment.findFirst({
+      where: { id, order: { companyId } },
+      select: { id: true, status: true },
+    });
+    if (!shipment) throw new Error("Shipment not found");
 
-  const packageCount = await prisma.package.count({
-    where: {
-      shipmentId: id,
-    },
-  });
+    if (shipment.status !== "PENDING" && shipment.status !== "CANCELLED")
+      throw new Error("Cannot delete a dispatched shipment");
+    const packageCount = await tx.package.count({
+      where: {
+        shipmentId: id,
+      },
+    });
 
-  if (packageCount > 0) {
-    throw new ShipmentHasPackagesError();
-  }
+    if (packageCount > 0) {
+      throw new ShipmentHasPackagesError();
+    }
 
-  return prisma.shipment.delete({
-    where: { id },
+    return tx.shipment.delete({
+      where: { id },
+    });
   });
-};
 export const assignPackageToShipment = async (
   shipmentId: string,
   packageId: string,
   companyId: string,
-) => {
-  const shipment = await prisma.shipment.findFirst({
-    where: { id: shipmentId, order: { companyId } },
+) =>
+  prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id=${shipmentId} FOR UPDATE`;
+    const shipment = await tx.shipment.findFirst({
+      where: { id: shipmentId, order: { companyId } },
+    });
+
+    if (!shipment) {
+      throw new Error("Shipment not found");
+    }
+
+    if (shipment.status !== "PENDING") {
+      throw new Error("Packages can only be assigned to a pending shipment");
+    }
+
+    const packageData = await tx.package.findFirst({
+      where: { id: packageId, orderId: shipment.orderId },
+    });
+
+    if (!packageData) {
+      throw new Error("Package not found");
+    }
+
+    if (packageData.orderId !== shipment.orderId) {
+      throw new Error("Package does not belong to this shipment's order");
+    }
+
+    if (packageData.shipmentId) {
+      throw new Error("Package is already assigned to a shipment");
+    }
+
+    return tx.package.update({
+      where: {
+        id: packageId,
+      },
+      data: {
+        shipmentId,
+      },
+    });
   });
-
-  if (!shipment) {
-    throw new Error("Shipment not found");
-  }
-
-  if (shipment.status !== "PENDING") {
-    throw new Error("Packages can only be assigned to a pending shipment");
-  }
-
-  const packageData = await prisma.package.findFirst({
-    where: { id: packageId, orderId: shipment.orderId },
-  });
-
-  if (!packageData) {
-    throw new Error("Package not found");
-  }
-
-  if (packageData.orderId !== shipment.orderId) {
-    throw new Error("Package does not belong to this shipment's order");
-  }
-
-  if (packageData.shipmentId) {
-    throw new Error("Package is already assigned to a shipment");
-  }
-
-  return prisma.package.update({
-    where: {
-      id: packageId,
-    },
-    data: {
-      shipmentId,
-    },
-  });
-};
 
 export const removePackageFromShipment = async (
   shipmentId: string,
   packageId: string,
   companyId: string,
-) => {
-  const shipment = await prisma.shipment.findFirst({
-    where: { id: shipmentId, order: { companyId } },
+) =>
+  prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT id FROM "Shipment" WHERE id=${shipmentId} FOR UPDATE`;
+    const shipment = await tx.shipment.findFirst({
+      where: { id: shipmentId, order: { companyId } },
+    });
+
+    if (!shipment) {
+      throw new Error("Shipment not found");
+    }
+
+    if (shipment.status !== "PENDING") {
+      throw new Error("Packages can only be removed from a pending shipment");
+    }
+
+    const packageData = await tx.package.findFirst({
+      where: {
+        id: packageId,
+        orderId: shipment.orderId,
+        shipmentId,
+      },
+    });
+
+    if (!packageData) {
+      throw new Error("Package not found");
+    }
+
+    if (packageData.shipmentId !== shipmentId) {
+      throw new Error("Package does not belong to this shipment");
+    }
+
+    return tx.package.update({
+      where: {
+        id: packageId,
+      },
+      data: {
+        shipmentId: null,
+      },
+    });
   });
-
-  if (!shipment) {
-    throw new Error("Shipment not found");
-  }
-
-  if (shipment.status !== "PENDING") {
-    throw new Error("Packages can only be removed from a pending shipment");
-  }
-
-  const packageData = await prisma.package.findFirst({
-    where: {
-      id: packageId,
-      orderId: shipment.orderId,
-      shipmentId,
-    },
-  });
-
-  if (!packageData) {
-    throw new Error("Package not found");
-  }
-
-  if (packageData.shipmentId !== shipmentId) {
-    throw new Error("Package does not belong to this shipment");
-  }
-
-  return prisma.package.update({
-    where: {
-      id: packageId,
-    },
-    data: {
-      shipmentId: null,
-    },
-  });
-};
 
 export const dispatchShipment = async (
   shipmentId: string,

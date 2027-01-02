@@ -15,12 +15,23 @@ import { nextCompanyCodeSequence } from "../../utils/companyCode.js";
 const packageInclude = {
   order: true,
   shipment: true,
-  items: { include: { piece: true } },
+  items: {
+    include: {
+      piece: {
+        include: {
+          part: {
+            include: { orderItem: { select: { id: true, name: true } } },
+          },
+        },
+      },
+    },
+  },
   packageHardware: { include: { hardware: true, warehouse: true } },
 } satisfies Prisma.PackageInclude;
 
 type Tx = Prisma.TransactionClient;
 type PackageDimensions = {
+  packOnSave?: boolean;
   weight?: number;
   length?: number;
   width?: number;
@@ -47,6 +58,7 @@ const ensureShipmentBelongsToOrder = async (
   shipmentId: string | null | undefined,
   orderId: string,
 ) => {
+  await assertOrderOpen(tx, orderId);
   if (!shipmentId) return;
   const shipment = await tx.shipment.findUnique({
     where: { id: shipmentId },
@@ -169,6 +181,7 @@ export const createPackage = async (
   companyId: string,
 ) => {
   const {
+    packOnSave,
     referenceId,
     pieceIds = [],
     hardwareItems = [],
@@ -232,6 +245,7 @@ export const createPackage = async (
           ? JSON.stringify([companyId, "package", referenceId])
           : undefined,
       );
+    if (packOnSave) return packInTransaction(tx, created.id);
     return tx.package.findUniqueOrThrow({
       where: { id: created.id },
       include: packageInclude,
@@ -249,7 +263,7 @@ export const updatePackage = async (
       hardwareItems?: Line[];
     },
 ) => {
-  const { pieceIds, hardwareItems, ...packageData } = data;
+  const { packOnSave, pieceIds, hardwareItems, ...packageData } = data;
 
   return prisma.$transaction(async (tx) => {
     await lockPackage(tx, id);
@@ -297,14 +311,7 @@ export const updatePackage = async (
       }
       await validatePieceIds(tx, orderId, pieceIds);
       await ensurePiecesAvailable(tx, pieceIds, id);
-
-      // Delete and recreate atomically; a failure rolls back the entire update.
       await tx.packageItem.deleteMany({ where: { packageId: id } });
-      if (pieceIds.length) {
-        await tx.packageItem.createMany({
-          data: pieceIds.map((pieceId) => ({ packageId: id, pieceId })),
-        });
-      }
     }
 
     if (hardwareItems !== undefined) {
@@ -332,7 +339,14 @@ export const updatePackage = async (
       for (const item of hardwareItems) await setLine(tx, id, item);
     }
 
+    // Release old hardware reservations before inserting replacement pieces.
+    if (pieceIds?.length) {
+      await tx.packageItem.createMany({
+        data: pieceIds.map((pieceId) => ({ packageId: id, pieceId })),
+      });
+    }
     await tx.package.update({ where: { id }, data: packageData });
+    if (packOnSave) return packInTransaction(tx, id);
     return tx.package.findUniqueOrThrow({
       where: { id },
       include: packageInclude,
@@ -358,7 +372,20 @@ export const deletePackage = async (id: string) =>
   });
 
 type Line = { hardwareId: string; warehouseId: string; quantity: number };
+// Serialize packing with dispatch, including unassigned order packages.
+async function assertOrderOpen(tx: Tx, orderId: string) {
+  const rows = await tx.$queryRaw<
+    { status: string }[]
+  >`SELECT status FROM "Shipment" WHERE "orderId"=${orderId} FOR UPDATE`;
+  if (rows.some((row) => row.status !== "PENDING"))
+    throw new Error("Cannot modify packages unless the shipment is pending");
+}
 async function lockPackage(tx: Tx, id: string) {
+  const pkg = await tx.package.findUnique({
+    where: { id },
+    select: { orderId: true },
+  });
+  if (pkg) await assertOrderOpen(tx, pkg.orderId);
   await tx.$executeRaw`SELECT id FROM "Package" WHERE id=${id} FOR UPDATE`;
 }
 async function setLine(
@@ -447,46 +474,48 @@ export const removePackageHardware = (
 export const packPackage = async (packageId: string) =>
   prisma.$transaction(async (tx) => {
     await lockPackage(tx, packageId);
-    const pkg = await tx.package.findUnique({
-      where: { id: packageId },
-      include: { items: true, packageHardware: true },
-    });
-    if (!pkg) throw new Error("Package not found");
-    if (pkg.status !== PackageStatus.PACKING)
-      throw new Error("Only packages in PACKING status can be packed");
-    const hasPieces = pkg.items.length > 0;
-    const hasHardware = pkg.packageHardware.length > 0;
-    if (!hasPieces && !hasHardware)
-      throw new Error("Package must contain physical pieces or hardware");
-    if (hasPieces && hasHardware)
-      throw new Error(
-        "Package cannot contain both physical pieces and hardware",
-      );
-    const owner = await tx.order.findUniqueOrThrow({
-      where: { id: pkg.orderId },
-    });
-    for (const line of pkg.packageHardware) {
-      await warehouseForStock(
-        tx,
-        pkg.companyId,
-        line.warehouseId,
-        owner.factoryId,
-      );
-      await moveStock(tx, pkg.companyId, {
-        hardwareId: line.hardwareId,
-        warehouseId: line.warehouseId,
-        quantityChange: line.quantity,
-        transactionType: "PACKAGE_OUT",
-        referenceType: "PACKAGE",
-        referenceId: packageId,
-      });
-    }
-    return tx.package.update({
-      where: { id: packageId, status: "PACKING" },
-      data: { status: PackageStatus.PACKED },
-      include: packageInclude,
-    });
+    return packInTransaction(tx, packageId);
   });
+
+async function packInTransaction(tx: Tx, packageId: string) {
+  const pkg = await tx.package.findUnique({
+    where: { id: packageId },
+    include: { items: true, packageHardware: true },
+  });
+  if (!pkg) throw new Error("Package not found");
+  if (pkg.status !== PackageStatus.PACKING)
+    throw new Error("Only packages in PACKING status can be packed");
+  const hasPieces = pkg.items.length > 0;
+  const hasHardware = pkg.packageHardware.length > 0;
+  if (!hasPieces && !hasHardware)
+    throw new Error("Package must contain physical pieces or hardware");
+  if (hasPieces && hasHardware)
+    throw new Error("Package cannot contain both physical pieces and hardware");
+  const owner = await tx.order.findUniqueOrThrow({
+    where: { id: pkg.orderId },
+  });
+  for (const line of pkg.packageHardware) {
+    await warehouseForStock(
+      tx,
+      pkg.companyId,
+      line.warehouseId,
+      owner.factoryId,
+    );
+    await moveStock(tx, pkg.companyId, {
+      hardwareId: line.hardwareId,
+      warehouseId: line.warehouseId,
+      quantityChange: line.quantity,
+      transactionType: "PACKAGE_OUT",
+      referenceType: "PACKAGE",
+      referenceId: packageId,
+    });
+  }
+  return tx.package.update({
+    where: { id: packageId, status: "PACKING" },
+    data: { status: PackageStatus.PACKED },
+    include: packageInclude,
+  });
+}
 
 export const loadPackage = async (packageId: string, warehouseId: string) =>
   prisma.$transaction(async (tx) => {

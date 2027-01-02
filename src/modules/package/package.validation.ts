@@ -46,6 +46,7 @@ export const createPackageSchema = z
     orderId: z.string().trim().min(1, "orderId is required"),
     shipmentId: z.string().trim().min(1).nullable().optional(),
     ...dimensionsSchema,
+    packOnSave: z.boolean().optional(),
     // One Piece record represents one physical piece; no quantity is accepted.
     pieceIds: pieceIdsSchema,
     hardwareItems: hardwareItemsSchema,
@@ -58,6 +59,7 @@ export const updatePackageSchema = z
     // null explicitly detaches a package from a shipment.
     shipmentId: z.string().trim().min(1).nullable().optional(),
     ...dimensionsSchema,
+    packOnSave: z.boolean().optional(),
     // Provided => replace all piece assignments. Omitted => leave them unchanged.
     pieceIds: pieceIdsSchema,
     // Provided => replace all hardware assignments. Omitted => leave unchanged.

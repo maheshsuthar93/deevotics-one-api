@@ -32,7 +32,6 @@ const handleError = (res: Response, error: unknown, fallback: string) => {
       400,
       error.issues[0]?.message ?? "Validation error",
     );
-  if (error instanceof StockError) return 400;
   const message = errorMessage(error);
   return sendResponse(res, statusForError(error), message || fallback);
 };
