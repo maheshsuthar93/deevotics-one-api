@@ -71,6 +71,7 @@ try {
       status: "TRIAL",
       licensedFactoryCount: 0,
       planNameSnapshot: plan.name,
+      featuresSnapshot: plan.features ?? {},
       unitPriceSnapshot: plan.monthlyPricePerFactory,
       totalAmountSnapshot: 0,
       currency: plan.currency,
