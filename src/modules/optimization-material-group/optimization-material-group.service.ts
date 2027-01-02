@@ -1,3 +1,4 @@
+import { canPieceFitSheet, validateSheetAvailability } from "./sheet-availability.js";
 import { prisma } from "../../config/prisma.js";
 import { calculateRemainingAreas } from "../../utils/optimization/remaining-area.util.js";
 import {
@@ -134,40 +135,6 @@ type Cursor = {
 };
 const getPieceArea = (piece: { width: number; height: number }) =>
   piece.width * piece.height;
-
-/**
- * Returns whether a piece can fit on a sheet.
- */
-const canPieceFitSheet = (
-  piece: {
-    width: number;
-    height: number;
-    part: {
-      grain: boolean;
-      grainDirection: "NONE" | "LENGTH" | "WIDTH";
-      rotatable: boolean;
-    };
-  },
-  sheet: {
-    width: number;
-    height: number;
-    grainDirection: "NONE" | "LENGTH" | "WIDTH";
-  },
-) => {
-  const normalFits = piece.width <= sheet.width && piece.height <= sheet.height;
-
-  const rotatedFits =
-    piece.part.rotatable &&
-    piece.height <= sheet.width &&
-    piece.width <= sheet.height;
-
-  return (
-    (normalFits &&
-      isOrientationCompatible(piece.part, sheet.grainDirection, false)) ||
-    (rotatedFits &&
-      isOrientationCompatible(piece.part, sheet.grainDirection, true))
-  );
-};
 
 /**
  * Returns the best orientation for the current available space.
@@ -882,29 +849,11 @@ export const runOptimizationMaterialGroup = async (materialGroupId: string) => {
       },
     });
 
-    if (availableSheets.length === 0) {
-      throw new Error(
-        `No available sheets found for ${materialGroup.material.name}`,
-      );
-    }
-
-    /**
-     * Validate every piece against at least one
-     * available physical sheet.
-     */
-    for (const optimizationPiece of materialGroup.pieces) {
-      const piece = optimizationPiece.piece;
-
-      const canFit = availableSheets.some((sheet) =>
-        canPieceFitSheet(piece, sheet),
-      );
-
-      if (!canFit) {
-        throw new Error(
-          `Piece ${piece.pieceCode} (${piece.width}x${piece.height}) cannot fit on any available sheet`,
-        );
-      }
-    }
+    validateSheetAvailability(
+      materialGroup.pieces.map(({ piece }) => piece),
+      availableSheets,
+      materialGroup.material.name,
+    );
 
     /**
      * Try several deterministic orderings. Shelf packing is sensitive to

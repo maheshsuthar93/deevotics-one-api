@@ -11,7 +11,7 @@
     "dev": "tsx watch src/server.ts",
     "predev": "prisma generate",
     "build": "prisma generate && tsc",
-    "test": "tsx --test src/utils/optimization/grain.util.test.ts src/modules/subscription/subscription.utils.test.ts src/modules/subscription/subscription.validation.test.ts src/modules/subscription/subscription.pricing.test.ts src/modules/subscription/payment-settlement.test.ts src/modules/quotation/pricing.test.ts scripts/test-parts-template.mjs",
+    "test": "tsx --test src/modules/optimization-material-group/sheet-availability.test.ts src/utils/optimization/grain.util.test.ts src/modules/subscription/subscription.utils.test.ts src/modules/subscription/subscription.validation.test.ts src/modules/subscription/subscription.pricing.test.ts src/modules/subscription/payment-settlement.test.ts src/modules/quotation/pricing.test.ts scripts/test-parts-template.mjs",
     "db:migrate": "prisma migrate dev --name",
     "db:update": "prisma migrate dev",
     "auth:hash-legacy-passwords": "tsx scripts/hash-legacy-passwords.ts",
