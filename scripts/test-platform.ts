@@ -58,6 +58,26 @@ try {
   await api("/platform/companies/"+a+"/factories",200,token);
   const company=(await api("/auth/login",200,undefined,{email:admin.email,password})).accessToken;
   for(const path of [me,"/platform/companies","/platform/subscriptions","/platform/payments"]) await api(path,401,company);
+  await api("/users",403,company);
+  const plan = await prisma.subscriptionPlan.findUniqueOrThrow({
+    where: { code: "QUOTATION" },
+  });
+  // Seed a removable trial fixture. The billing service writes append-only history.
+  const now = new Date();
+  await prisma.companySubscription.create({
+    data: {
+      companyId: a,
+      planId: plan.id,
+      status: "TRIAL",
+      licensedFactoryCount: 0,
+      planNameSnapshot: plan.name,
+      unitPriceSnapshot: plan.monthlyPricePerFactory,
+      totalAmountSnapshot: 0,
+      currency: plan.currency,
+      trialStartAt: now,
+      trialEndAt: new Date(now.getTime() + 7 * 86400000),
+    },
+  });
   assert.deepEqual((await api("/users",200,company)).map((u:any)=>u.id),[user.id]);
   await api("/companies/"+b,404,company);
   await api("/platform/companies/"+b+"/users/"+user.id,404,token,{status:"INACTIVE"},"PUT");
@@ -86,6 +106,7 @@ try {
 } finally {
   server.close();
   await prisma.$transaction([
+    prisma.companySubscription.deleteMany({where:{companyId:{in:ids}}}),
     prisma.user.deleteMany({where:{companyId:{in:ids}}}),
     prisma.processType.deleteMany({where:{companyId:{in:ids}}}),
     prisma.company.deleteMany({where:{id:{in:ids}}}),
