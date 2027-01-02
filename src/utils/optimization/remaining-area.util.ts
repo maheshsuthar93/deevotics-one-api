@@ -130,6 +130,40 @@ export function calculateRemainingAreas(
       ...rowItems.map((item) => item.y + item.height),
     );
 
+    // Isolate the row first, then separate adjacent runs of equal height.
+    // Crosscut each run BEFORE splitting its pieces so the internal blade
+    // gaps in the piece band remain solid wood in the offcut below it.
+    rowItems.sort((a, b) => a.x - b.x);
+    const tolerance = 1e-8; // Fractional kerfs accumulate rounding error.
+    for (let start = 0; start < rowItems.length; ) {
+      const first = rowItems[start];
+      let end = start + 1;
+      let right = first.x + first.width;
+      while (end < rowItems.length) {
+        const next = rowItems[end];
+        const gap = next.x - right;
+        if (gap < kerf - tolerance) {
+          throw new Error("Insufficient saw kerf between pieces");
+        }
+        if (next.height !== first.height || gap > kerf + tolerance) break;
+        right = next.x + next.width;
+        end++;
+      }
+
+      const y = rowY + first.height + kerf;
+      if (rowBottom - y > tolerance) {
+        remainingAreas.push(
+          createRemainingArea({
+            x: first.x,
+            y,
+            width: right - first.x,
+            height: rowBottom - y,
+          }),
+        );
+      }
+      start = end;
+    }
+
     // Right-side leftover, excluding the kerf clearance.
     const rightAreaX = rightMost + kerf;
     const rightAreaWidth = sheetWidth - rightAreaX;
@@ -154,7 +188,10 @@ export function calculateRemainingAreas(
       const areaY = rowBottom + kerf;
       const areaHeight = nextRowY - areaY;
 
-      if (areaHeight > 0) {
+      if (areaHeight < -tolerance) {
+        throw new Error("Rows cannot be separated by a straight saw cut");
+      }
+      if (areaHeight > tolerance) {
         remainingAreas.push(
           createRemainingArea({
             x: 0,
